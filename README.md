@@ -4,6 +4,8 @@ English · [简体中文](README.zh-CN.md)
 
 An open-source, local-first career research workspace for researchers and engineers. Investigate opportunities, trace job requirements to real evidence, and prepare reviewed applications in English or Simplified Chinese.
 
+[Try the public demo](https://guanyuzooou.github.io/career-intelligence-lab/?lang=en)
+
 ## Quickstart
 
 Use Node.js 22 or newer. No package installation, model key or account is needed to run the app.

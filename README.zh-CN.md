@@ -4,6 +4,8 @@
 
 面向研究人员、工程师及其他高技能人才的开源职业研究工作台。把招聘要求、可核查的个人经历和岗位调查放在同一个决策流程里。公开演示采用合成案例，私人工作台由用户自行运行，Agent Skills 可以交给 Codex 等支持本地文件的智能体。
 
+[体验公开演示](https://guanyuzooou.github.io/career-intelligence-lab/?lang=zh-CN)
+
 ## 运行
 
 需要 Node.js 22 或更新版本。项目没有运行时依赖，无需安装包、注册账号或配置 API 密钥。
