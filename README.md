@@ -1,0 +1,56 @@
+# Career Intelligence Lab
+
+English · [简体中文](README.zh-CN.md)
+
+An open-source, local-first career research workspace for researchers and engineers. Investigate opportunities, trace job requirements to real evidence, and prepare reviewed applications in English or Simplified Chinese.
+
+## Quickstart
+
+Use Node.js 22 or newer. No package installation, model key or account is needed to run the app.
+
+```sh
+npm start
+```
+
+Open the public demo and local workspace URLs printed in the terminal. A new temporary file holds the synthetic candidate for each run. In the header, choose **English** or **简体中文**. The browser remembers this preference across pages on the same origin.
+
+Try **Thermal Systems Engineer**, inspect the JD mapping, and save an application draft. In **Materials**, switch document language or hiring market and build another version. For the Chinese-source case, run:
+
+```sh
+npm start -- --source-language zh-CN
+```
+
+## Private workspace
+
+Create the data file outside the product repository. Use an unsynced folder if you want it to stay on this machine. Substitute an absolute path in an existing directory.
+
+```sh
+node tools/career.mjs init --data "/path/to/private/career.json" --source-language en
+node tools/career.mjs serve --data "/path/to/private/career.json"
+```
+
+Choose default source language, analysis report language, document language and target market in **Settings**. Source records can override the default. Add and check a translation against the original before using it in a cross-language draft. The app stores the original claim, evidence ID and original source alongside its reviewed wording.
+
+The app writes one UTF-8 JSON file via a loopback service. Cloud-backed agents may send file content they read to their model provider. The app itself has no model calls, telemetry or background upload.
+
+## Agent Skills
+
+Open this project in Codex or copy the three full skill directories under `.agents/skills/` into a private workspace’s own `.agents/skills/`. Give the agent the authorized data path and read access to the product CLI. For Claude Code, the documented location is `.claude/skills/` and invocation uses slash commands. Claude Code runtime testing is pending.
+
+| Skill | Use |
+| --- | --- |
+| [`$career-research`](.agents/skills/career-research/SKILL.md) | Track public openings, project leads and dated sources |
+| [`$career-evidence`](.agents/skills/career-evidence/SKILL.md) | Map each requirement and propose verified wording in either language |
+| [`$career-application`](.agents/skills/career-application/SKILL.md) | Prepare drafts for a chosen language and market and record feedback |
+
+Example: “Use `$career-evidence` with the authorized synthetic JSON. Review the five Thermal Systems Engineer requirements in English. Quote the original Chinese evidence, preserve evidence IDs and ask any verification questions. Show the proposal before editing the file.”
+
+## Documentation
+
+- [Product requirements and roadmap](docs/product.md)
+- [Research and architecture decisions](docs/research-and-design.md)
+- [Data contract, migration and agent handoff](docs/workspace.md)
+- [Internationalisation and opt-in usability design](docs/i18n-and-usability.md)
+- [Validation and GitHub Pages release](docs/validation-and-release.md)
+
+Run `npm test` for the synthetic acceptance cases and `npm run build` for the static Pages artifact. Code and project documentation use the [MIT license](LICENSE).

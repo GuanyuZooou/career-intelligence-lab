@@ -1,0 +1,566 @@
+import {
+  coverage, createMaterial, feedbackChannels, mappingRows, matchLabels, materialKinds, materialRows, materialTitle,
+  newOpportunity, renderMaterial, renderReport, researchAreas, researchConfidence, statuses, validateWorkspace,
+} from "../core.mjs";
+import { language, t } from "../i18n.mjs";
+import { languages, markets, sourceLanguages } from "../locale.mjs";
+
+const byId = id => document.getElementById(id);
+const view = byId("view");
+const editor = byId("editor");
+const editorForm = byId("editor-form");
+const preview = byId("preview");
+const tabs = { research: "Research", mapping: "JD–Evidence Mapping", materials: "Materials", feedback: "Feedback" };
+const priorities = { essential: "Essential", desirable: "Desirable", unspecified: "Unspecified" };
+const opportunityKinds = { advertised: "Advertised role", lead: "Inferred lead" };
+const api = "/api/workspace";
+const today = () => new Date().toISOString().slice(0, 10);
+const makeId = prefix => `${prefix}-${crypto.randomUUID()}`;
+const dateLabel = value => new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" })
+  .format(new Date(value + "T00:00:00Z"));
+let model;
+let revision;
+let currentView = "pipeline";
+let activeOpportunity;
+let activeTab = "research";
+let submitEdit;
+let downloadUrl;
+let saving = false;
+let notice;
+
+function el(tag, className, ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.append(...children.flat().filter(child => child != null));
+  return node;
+}
+
+function button(label, action, className = "button outline") {
+  const node = el("button", className, label);
+  node.type = "button";
+  node.addEventListener("click", action);
+  return node;
+}
+
+function tag(label, color = "neutral") {
+  return el("span", "tag " + color, label);
+}
+
+function message(text, error = false) {
+  notice = { text, error };
+  const node = byId("activity");
+  node.classList.toggle("error", error);
+  node.textContent = error ? localError(text) : t(text);
+}
+
+function localError(message) {
+  const [context, detail] = message.split(" — ");
+  if (!detail) return t(message);
+  const limit = /^(expected (?:non-empty )?text of at most )([0-9]+)( characters)$/.exec(detail);
+  const explanation = limit ? t(limit[1] + "{limit}" + limit[3], { limit: limit[2] }) : t(detail);
+  return `${context} — ${explanation}`;
+}
+
+async function request(options = {}) {
+  const response = await fetch(api, {
+    ...options,
+    headers: { "X-Career-Workspace": "1", ...options.headers },
+  });
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error);
+  return body;
+}
+
+function receive(result) {
+  model = validateWorkspace(result.data);
+  revision = result.revision;
+  refresh();
+}
+
+async function load(announce = false) {
+  if (saving) return;
+  try {
+    receive(await request());
+    if (announce) message("Reloaded the latest workspace file.");
+  } catch (error) {
+    message(error.message, true);
+  }
+}
+
+async function save(mutator) {
+  if (saving) return;
+  saving = true;
+  byId("save-editor").disabled = true;
+  byId("close-editor").disabled = true;
+  byId("reload").disabled = true;
+  try {
+    const draft = structuredClone(model);
+    mutator(draft);
+    validateWorkspace(draft);
+    receive(await request({
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "If-Match": revision },
+      body: JSON.stringify(draft),
+    }));
+    message("Saved to the workspace file.");
+  } finally {
+    saving = false;
+    byId("save-editor").disabled = false;
+    byId("close-editor").disabled = false;
+    byId("reload").disabled = false;
+  }
+}
+
+function upsert(list, entry, key = "id") {
+  const index = list.findIndex(item => item[key] === entry[key]);
+  if (index === -1) list.push(entry);
+  else list[index] = entry;
+}
+
+function sectionHeader(title, subtitle, action) {
+  return el("div", "view-heading", el("div", "", el("h1", "", title), el("p", "", subtitle)), action);
+}
+
+function list(items, fallback) {
+  return el("div", "record-list", items.length ? items : el("p", "muted", fallback));
+}
+
+function record(title, metadata, action, ...content) {
+  return el("article", "record",
+    el("header", "record-header", el("div", "", metadata, el("h3", "", title)), action), ...content);
+}
+
+function show(viewName, opportunityId, tabName) {
+  if (opportunityId) activeOpportunity = opportunityId;
+  if (tabName) activeTab = tabName;
+  currentView = viewName;
+  refresh();
+}
+
+function refresh() {
+  if (!model) return;
+  byId("mode").textContent = t(model.mode === "synthetic" ? "Synthetic sandbox" : "Private workspace");
+  for (const item of byId("views").querySelectorAll("button")) {
+    item.setAttribute("aria-pressed", String(item.dataset.view === currentView));
+  }
+  const render = { pipeline: renderPipeline, evidence: renderEvidence, opportunities: renderOpportunities, settings: renderSettings };
+  view.replaceChildren(...render[currentView]());
+}
+
+function renderPipeline() {
+  const columns = Object.entries(statuses).map(([status, label]) => {
+    const group = model.opportunities.filter(item => item.status === status);
+    const progress = el("progress");
+    progress.max = model.opportunities.length || 1;
+    progress.value = group.length;
+    progress.setAttribute("aria-label", t(group.length === 1 ? "{count} opportunity in {stage}" : "{count} opportunities in {stage}",
+      { count: group.length, stage: t(label) }));
+    return el("section", "column", el("h3", "", t(label), tag(String(group.length))), progress,
+      group.map(op => button(op.title, () => show("opportunities", op.id, "research"), "text-button")));
+  });
+  return [
+    sectionHeader(t("Application pipeline"), t("Track your current stage across advertised roles and inferred leads."),
+      button(t("Add opportunity"), () => editOpportunity(), "button primary")),
+    el("div", "board", columns),
+    el("section", "view-section", el("h2", "", t("Candidate profile")),
+      el("div", "record-list", record(model.profile.name || t("Your profile"), null,
+        button(t("Edit profile"), editProfile), el("p", "", model.profile.summary || t("Add your focus and career direction."))))),
+  ];
+}
+
+function renderEvidence() {
+  return [
+    sectionHeader(t("Evidence library"), t("Store specific claims with the source that grounds each one."),
+      button(t("Add evidence"), () => editEvidence(), "button primary")),
+    list(model.evidence.map(item => record(item.title,
+      el("div", "tag-list", tag(item.id), tag(t(sourceLanguages[item.language])), tag(reviewLabel(item.review), item.review === "verified" ? "direct" : "pending")),
+      button(t("Edit evidence"), () => editEvidence(item)), el("p", "", item.claim),
+      el("p", "", el("strong", "", t("Source") + " · "), item.source),
+      Object.entries(item.translations).map(([locale, translation]) => el("div", "source-block",
+        el("strong", "", `${languages[locale]} · ${reviewLabel(translation.review)}`),
+        el("p", "", translation.title), el("p", "", translation.claim))),
+      item.skills.length ? el("p", "metadata", item.skills.join(" · ")) : null)),
+    t("No evidence yet. Start with a project outcome, a work artifact or a verified example.")),
+  ];
+}
+
+function renderOpportunities() {
+  const heading = sectionHeader(t("Opportunities"), t("Investigate a role, review its evidence and track application materials."),
+    button(t("Add opportunity"), () => editOpportunity(), "button primary"));
+  if (!model.opportunities.length) return [heading, el("p", "muted", t("Add an advertised role or a public project lead to begin."))];
+  const opportunity = model.opportunities.find(item => item.id === activeOpportunity) ?? model.opportunities[0];
+  activeOpportunity = opportunity.id;
+  const picker = el("select");
+  picker.id = "opportunity";
+  for (const item of model.opportunities) picker.add(new Option(`${item.title} · ${item.organization}`, item.id));
+  picker.value = opportunity.id;
+  picker.addEventListener("change", () => show("opportunities", picker.value, "research"));
+  const label = el("label", "", t("Select opportunity"));
+  label.htmlFor = picker.id;
+  const navigation = el("nav", "tabs", Object.entries(tabs).map(([name, text]) => {
+    const node = button(t(text), () => show("opportunities", opportunity.id, name), "");
+    node.setAttribute("aria-pressed", String(name === activeTab));
+    return node;
+  }));
+  navigation.setAttribute("aria-label", t("Opportunity sections"));
+  const panels = { research: renderResearch, mapping: renderMapping, materials: renderMaterials, feedback: renderFeedback };
+  return [heading, el("div", "op-picker", label, picker), record(opportunity.title,
+    el("div", "tag-list", tag(t(statuses[opportunity.status]), "latent"), tag(t(opportunityKinds[opportunity.kind])),
+      tag(t(sourceLanguages[opportunity.language]))),
+    button(t("Edit opportunity"), () => editOpportunity(opportunity)),
+    el("p", "", el("strong", "", opportunity.organization)),
+    opportunity.summary ? el("p", "", opportunity.summary) : null), navigation, panels[activeTab](opportunity)];
+}
+
+function renderResearch(op) {
+  const colors = { documented: "direct", hypothesis: "latent", unknown: "missing" };
+  const reportLanguage = model.preferences.reportLanguage;
+  return el("section", "view-section",
+    el("div", "panel-toolbar", button(t("Add research note"), () => editResearch(op)),
+      button(t("Preview analysis report ({language})", { language: languages[reportLanguage] }),
+        () => openPreview(t("Opportunity analysis"), renderReport(model, op), `${op.id}-analysis-${reportLanguage}.md`,
+          t("Review original source excerpts before sharing this report."))),
+      el("span", "muted", t("Use dated sources and mark hypotheses explicitly."))),
+    list(op.research.map(entry => record(entry.assertion,
+      el("div", "tag-list", tag(t(researchAreas[entry.area])), tag(t(researchConfidence[entry.confidence]), colors[entry.confidence]),
+        tag(t(sourceLanguages[entry.language]))),
+      button(t("Edit research note"), () => editResearch(op, entry)),
+      el("p", "", entry.source ? `${t("Source")} · ${entry.source}` : t("Source still unknown")), el("p", "metadata", dateLabel(entry.observedOn)),
+      Object.entries(entry.translations).map(([locale, translation]) => el("div", "source-block",
+        el("strong", "", `${languages[locale]} · ${reviewLabel(translation.review)}`), el("p", "", translation.assertion))))),
+    t("No research notes yet. Record what you know about the role, team, funding or likely needs.")));
+}
+
+function renderMapping(op) {
+  const rows = mappingRows(model, op);
+  const counts = coverage(rows);
+  return el("section", "view-section", el("div", "panel-toolbar", button(t("Add requirement"), () => editRequirement(op)),
+    el("span", "muted", op.kind === "lead" ? t("These are inferred requirements. Confirm them with a current advert.") : t("Preserve the original JD wording."))),
+    el("div", "mapping-summary", tag(t("{covered} / {total} verified", counts), "direct"),
+      tag(t("{pending} pending", counts), "pending"),
+      tag(t(counts.gap === 1 ? "{gap} genuine gap" : "{gap} genuine gaps", counts), "gap"),
+      tag(t("{missing} evidence missing", counts), "missing")),
+    list(rows.map(row => {
+      const { requirement, mapping } = row;
+      return record(requirement.text,
+        el("div", "tag-list", tag(t(matchLabels[row.kind]), row.kind), tag(t(priorities[requirement.priority])),
+          row.state === "pending" ? tag(t("Pending review"), "pending") : null,
+          row.state === "covered" ? tag(t("Verified for drafts"), "direct") : null),
+        el("div", "record-actions", button(t("Edit requirement"), () => editRequirement(op, requirement), "text-button"),
+          button(mapping ? t("Review mapping") : t("Map evidence"), () => editMapping(op, row))),
+        mapping ? el("p", "", mapping.rationale) : null,
+        mapping?.confirmation ? el("p", "", el("strong", "", t("Candidate confirmation") + " · "), mapping.confirmation) : null,
+        row.linked.map(item => el("div", "source-block", el("strong", "", `${item.id} · ${item.title}`),
+          el("p", "", item.claim), el("small", "", `${item.source} · ${reviewLabel(item.review)}`))));
+    }), t("No requirements captured.")));
+}
+
+function renderMaterials(op) {
+  const previous = view.querySelector(".material-toolbar");
+  const choices = previous?.dataset.opportunity === op.id ? previous : null;
+  const kindSelect = el("select");
+  kindSelect.name = "materialKind";
+  kindSelect.setAttribute("aria-label", t("Material type"));
+  const prev = key => choices?.querySelector(`select[name="${key}"]`)?.value;
+  const documentField = field("documentLanguage", t("Document language"),
+    prev("documentLanguage") ?? model.preferences.documentLanguage, { choices: languages });
+  const marketField = field("market", t("Target market"), prev("market") ?? model.preferences.market, { choices: markets });
+  const documentSelect = documentField.querySelector("select");
+  const marketSelect = marketField.querySelector("select");
+  const note = el("p", "muted section-note");
+  note.setAttribute("role", "status");
+  const updateAvailability = () => {
+    const kind = kindSelect.value || prev("materialKind") || "cv";
+    kindSelect.replaceChildren(...Object.keys(materialKinds).map(key =>
+      new Option(materialTitle(key, marketSelect.value, language), key)));
+    kindSelect.value = kind;
+    const rows = materialRows(model, op, documentSelect.value);
+    const missing = rows.filter(row => row.state === "translation").length;
+    generate.disabled = !rows.some(row => row.eligible);
+    const missingMessage = missing === 1 ? "{count} requirement needs verified wording in the document language or a source language label."
+      : "{count} requirements need verified wording in the document language or a source language label.";
+    note.textContent = missing ? t(missingMessage, { count: missing })
+      : generate.disabled ? t("Verify at least one mapping and all of its linked evidence before drafting.")
+        : t("Each version preserves its evidence and review notes at generation time.");
+  };
+  const generate = button(t("Create draft version"), async () => {
+    if (saving) return;
+    const id = makeId("material");
+    const kind = kindSelect.value;
+    const options = { language: documentSelect.value, market: marketSelect.value };
+    generate.disabled = true;
+    try {
+      await save(draft => {
+        const current = draft.opportunities.find(item => item.id === op.id);
+        current.materials.push(createMaterial(draft, current, kind, id, today(), options));
+      });
+      const newest = model.opportunities.find(item => item.id === op.id).materials.find(item => item.id === id);
+      openMaterial(newest);
+    } catch (error) {
+      message(error.message, true);
+      generate.disabled = false;
+    }
+  }, "button primary");
+  documentSelect.addEventListener("change", updateAvailability);
+  marketSelect.addEventListener("change", updateAvailability);
+  updateAvailability();
+  const toolbar = el("div", "panel-toolbar material-toolbar", documentField, marketField, kindSelect, generate);
+  toolbar.dataset.opportunity = op.id;
+  return el("section", "view-section",
+    toolbar, note,
+    list([...op.materials].reverse().map(item => record(materialVersionTitle(item),
+      el("div", "tag-list", tag(dateLabel(item.createdOn)), tag(languages[item.snapshot.language ?? "en"]),
+        item.snapshot.market ? tag(t(markets[item.snapshot.market])) : null),
+      button(t("Open version"), () => openMaterial(item)),
+      el("p", "", t("{claims} evidence links · {review} requirements for internal review", {
+        claims: item.snapshot.claims.length, review: item.snapshot.reviewItems.length,
+      })))),
+    t("No saved material versions.")));
+}
+
+function renderFeedback(op) {
+  return el("section", "view-section",
+    el("div", "panel-toolbar", button(t("Log feedback"), () => editFeedback(op)),
+      el("span", "muted", t("Record the observation and a concrete next action."))),
+    list([...op.feedback].reverse().map(entry => record(entry.observation,
+      el("div", "tag-list", tag(t(feedbackChannels[entry.channel])), tag(dateLabel(entry.date))),
+      button(t("Edit feedback"), () => editFeedback(op, entry)),
+      entry.nextStep ? el("p", "", el("strong", "", t("Next step") + " · "), entry.nextStep) : null)),
+    t("No feedback logged for this opportunity.")));
+}
+
+function field(name, caption, value = "", { type = "text", required = true, choices } = {}) {
+  let input;
+  if (choices) {
+    input = el("select");
+    for (const [key, label] of Object.entries(choices)) input.add(new Option(t(label), key));
+  } else if (type === "textarea") input = el("textarea");
+  else {
+    input = el("input");
+    input.type = type;
+  }
+  input.name = name;
+  if (value !== "") input.value = value;
+  input.required = required;
+  return el("label", "field", el("span", "", caption), input);
+}
+
+function check(name, label, checked = false, value = "yes") {
+  const input = el("input");
+  Object.assign(input, { type: "checkbox", name, value, checked });
+  return el("label", "form-check", input, el("span", "", label));
+}
+
+function openEditor(title, hint, fields, update) {
+  byId("editor-title").textContent = title;
+  byId("editor-hint").textContent = hint;
+  byId("editor-error").textContent = "";
+  byId("form-fields").replaceChildren(...fields);
+  submitEdit = update;
+  editor.showModal();
+}
+
+function editProfile() {
+  openEditor(t("Edit profile"), t("Use only the information you need in the workspace."), [
+    field("name", t("Name"), model.profile.name, { required: false }),
+    field("summary", t("Career focus"), model.profile.summary, { type: "textarea", required: false }),
+  ], (draft, values) => { draft.profile = values; });
+}
+
+function reviewLabel(status) {
+  return t(status === "verified" ? "Verified" : "Pending review");
+}
+
+function renderSettings() {
+  const { sourceLanguage, reportLanguage, documentLanguage, market } = model.preferences;
+  const labels = { sourceLanguage: "Default source language", reportLanguage: "Analysis report language",
+    documentLanguage: "Document language", market: "Target market" };
+  return [
+    sectionHeader(t("Settings"), t("Choose how to label new sources and format outputs. The header controls the interface."),
+      button(t("Edit language and market"), () => openEditor(t("Edit language and market"),
+        t("These defaults can be used independently. Previously saved material versions keep their own settings."), [
+          field("sourceLanguage", t(labels.sourceLanguage), sourceLanguage, { choices: sourceLanguages }),
+          field("reportLanguage", t(labels.reportLanguage), reportLanguage, { choices: languages }),
+          field("documentLanguage", t(labels.documentLanguage), documentLanguage, { choices: languages }),
+          field("market", t(labels.market), market, { choices: markets }),
+        ], (draft, values) => { draft.preferences = values; }), "button primary")),
+    el("dl", "record settings-list", Object.entries(model.preferences).map(([key, value]) =>
+      el("div", "", el("dt", "", t(labels[key])), el("dd", "", t((key === "market" ? markets : sourceLanguages)[value]))))),
+  ];
+}
+
+function translationEditor(entry, fields) {
+  const [locale, current] = Object.entries(entry?.translations ?? {})[0] ?? ["", {}];
+  const languageField = field("translationLanguage", t("Translation language"), locale,
+    { choices: { "": "No translation", ...languages }, required: false });
+  const translationFields = el("div", "translation-fields", Object.entries(fields).map(([key, label]) =>
+    field("translation-" + key, t(label), current[key], { type: key === "title" ? "text" : "textarea", required: false })),
+    check("translationVerified", t("I checked the translation against the original"), current.review === "verified"));
+  const select = languageField.querySelector("select");
+  const sync = () => {
+    translationFields.hidden = !select.value;
+    for (const input of translationFields.querySelectorAll("input, textarea")) input.disabled = !select.value;
+  };
+  select.addEventListener("change", () => {
+    for (const input of translationFields.querySelectorAll("input, textarea")) {
+      if (input.type === "checkbox") input.checked = select.value === locale && current.review === "verified";
+      else input.value = select.value === locale ? current[input.name.slice(12)] ?? "" : "";
+    }
+    sync();
+  });
+  sync();
+  const details = el("details", "translation-editor", el("summary", "", t("Translation for reports or applications")),
+    el("p", "muted", t("Review the same contribution, scope and numbers in both languages.")), languageField, translationFields);
+  details.open = Boolean(locale);
+  return details;
+}
+
+function extractTranslation(values) {
+  const { translationLanguage, translationVerified, ...rest } = values;
+  const translated = {};
+  for (const key of Object.keys(rest).filter(key => key.startsWith("translation-"))) {
+    translated[key.slice(12)] = rest[key];
+    delete rest[key];
+  }
+  const translations = translationLanguage
+    ? { [translationLanguage]: { ...translated, review: translationVerified ? "verified" : "pending" } } : {};
+  return { ...rest, translations };
+}
+
+function editEvidence(item) {
+  openEditor(item ? t("Edit evidence") : t("Add evidence"),
+    t("Write a factual statement about your own contribution. Editing its claim, title or source resets it and the related mappings to pending review."), [
+      field("title", t("Evidence title"), item?.title),
+      field("claim", t("Candidate claim"), item?.claim, { type: "textarea" }),
+      field("source", t("Source locator or excerpt"), item?.source),
+      field("language", t("Source language"), item?.language ?? model.preferences.sourceLanguage, { choices: sourceLanguages }),
+      field("skills", t("Skills, separated by commas"), item?.skills.join(", "), { required: false }),
+      check("verified", t("I verified the claim against its source"), item?.review === "verified"),
+      translationEditor(item, { title: "Translated evidence title", claim: "Translated claim" }),
+    ], (draft, values) => {
+      const { skills, verified, ...evidence } = extractTranslation(values);
+      upsert(draft.evidence, {
+        id: item?.id ?? makeId("ev"), ...evidence,
+        skills: skills.split(/[,，]/).map(skill => skill.trim()).filter(Boolean), review: verified ? "verified" : "pending",
+      });
+    });
+}
+
+function editOpportunity(op) {
+  const id = op?.id ?? makeId("op");
+  openEditor(op ? t("Edit opportunity") : t("Add opportunity"),
+    t("An inferred lead records a possible need and keeps vacancy status unconfirmed."), [
+      field("title", t("Role or opportunity"), op?.title), field("organization", "Organization", op?.organization),
+      field("kind", t("Signal type"), op?.kind, { choices: opportunityKinds }),
+      field("status", t("Application stage"), op?.status, { choices: statuses }),
+      field("language", t("JD or lead language"), op?.language ?? model.preferences.sourceLanguage, { choices: sourceLanguages }),
+      field("summary", t("JD excerpt or context"), op?.summary, { type: "textarea", required: false }),
+    ], (draft, values) => {
+      upsert(draft.opportunities, op ? { ...findOpportunity(draft, id), ...values } : newOpportunity(id, values));
+      currentView = "opportunities";
+      activeOpportunity = id;
+      if (!op) activeTab = "research";
+    });
+}
+
+function findOpportunity(draft, id) {
+  return draft.opportunities.find(item => item.id === id);
+}
+
+function editResearch(op, entry) {
+  openEditor(entry ? t("Edit research note") : t("Add research note"), t("Use a dated URL or a stable locator for documented facts and hypotheses."), [
+    field("area", t("Research area"), entry?.area, { choices: researchAreas }),
+    field("assertion", t("Finding or open question"), entry?.assertion, { type: "textarea" }),
+    field("source", t("Source"), entry?.source, { required: false }),
+    field("observedOn", t("Date checked"), entry?.observedOn ?? today(), { type: "date" }),
+    field("confidence", t("Status of finding"), entry?.confidence, { choices: researchConfidence }),
+    field("language", t("Source language"), entry?.language ?? op.language, { choices: sourceLanguages }),
+    translationEditor(entry, { assertion: "Translated finding" }),
+  ], (draft, values) => upsert(findOpportunity(draft, op.id).research,
+    { id: entry?.id ?? makeId("src"), ...extractTranslation(values) }));
+}
+
+function editRequirement(op, requirement) {
+  openEditor(requirement ? t("Edit requirement") : t("Add requirement"),
+    t("A change to the requirement wording reopens its mapping for review."), [
+      field("text", t("Requirement text"), requirement?.text, { type: "textarea" }),
+      field("priority", t("Priority"), requirement?.priority ?? "unspecified", { choices: priorities }),
+    ], (draft, values) => upsert(findOpportunity(draft, op.id).requirements, { id: requirement?.id ?? makeId("req"), ...values }));
+}
+
+function editMapping(op, row) {
+  const existing = row.mapping;
+  const checklist = el("fieldset", "checklist", el("legend", "", t("Linked evidence")),
+    model.evidence.length ? model.evidence.map(item => check("evidenceIds", `${item.title} · ${reviewLabel(item.review)}`,
+      existing?.evidenceIds.includes(item.id), item.id)) : el("p", "", t("Add items in the evidence library first.")));
+  openEditor(t("Review mapping"), row.requirement.text + " · " + t("Confirm again when saving a verified mapping."), [
+    field("kind", t("Match type"), row.kind, { choices: matchLabels }),
+    checklist,
+    field("rationale", t("Why it matches, or what remains unknown"), existing?.rationale, { type: "textarea" }),
+    field("confirmation", t("Candidate confirmation and limits"), existing?.confirmation, { type: "textarea", required: false }),
+    check("verified", t("I reviewed the evidence and confirm this mapping or genuine gap")),
+  ], (draft, { kind, rationale, confirmation, verified }, formData) => {
+    upsert(findOpportunity(draft, op.id).mappings, {
+      requirementId: row.requirement.id, kind, rationale, confirmation: verified ? confirmation : "",
+      evidenceIds: formData.getAll("evidenceIds"), review: verified ? "verified" : "pending",
+    }, "requirementId");
+  });
+}
+
+function editFeedback(op, entry) {
+  openEditor(entry ? t("Edit feedback") : t("Log feedback"), t("Capture what was said or observed and the next action you want to test."), [
+    field("channel", t("Source of feedback"), entry?.channel, { choices: feedbackChannels }),
+    field("date", t("Date"), entry?.date ?? today(), { type: "date" }),
+    field("observation", t("Observation"), entry?.observation, { type: "textarea" }),
+    field("nextStep", t("Next step"), entry?.nextStep, { type: "textarea", required: false }),
+  ], (draft, values) => upsert(findOpportunity(draft, op.id).feedback, { id: entry?.id ?? makeId("fb"), ...values }));
+}
+
+function openMaterial(material) {
+  openPreview(materialVersionTitle(material), renderMaterial(material),
+    `${material.kind}-v${material.version}-${material.snapshot.language ?? "en"}.md`,
+    t("Review the draft and remove internal notes or sensitive source references before sharing it."));
+}
+
+function materialVersionTitle(material) {
+  return `${materialTitle(material.kind, material.snapshot.market ?? "uk", language)} · v${material.version}`;
+}
+
+function openPreview(title, text, filename, hint) {
+  byId("preview-title").textContent = title;
+  byId("preview-hint").textContent = hint;
+  byId("material-text").textContent = text;
+  downloadUrl = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
+  byId("download-material").href = downloadUrl;
+  byId("download-material").download = filename;
+  preview.showModal();
+}
+
+byId("views").addEventListener("click", event => {
+  const item = event.target.closest("button");
+  if (item?.dataset.view) show(item.dataset.view);
+});
+byId("reload").addEventListener("click", () => load(true));
+byId("close-editor").addEventListener("click", () => editor.close());
+byId("close-preview").addEventListener("click", () => preview.close());
+editor.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
+preview.addEventListener("close", () => URL.revokeObjectURL(downloadUrl));
+document.addEventListener("career-language-change", () => {
+  refresh();
+  if (notice) message(notice.text, notice.error);
+});
+editorForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (saving) return;
+  byId("editor-error").textContent = "";
+  const formData = new FormData(editorForm);
+  const values = Object.fromEntries([...formData].map(([key, value]) => [key, value.trim()]));
+  try {
+    await save(draft => submitEdit(draft, values, formData));
+    editor.close();
+    view.querySelector(".view-heading .button")?.focus({ preventScroll: true });
+  } catch (error) {
+    byId("editor-error").textContent = localError(error.message);
+  }
+});
+load();

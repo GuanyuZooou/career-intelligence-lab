@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Local Workspace · Career Intelligence Lab</title>
+  <link rel="icon" href="../favicon.png">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="workspace.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#content" data-i18n>Skip to content</a>
+  <header class="topbar"><div class="workspace-top">
+    <a class="brand" href="../"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Career Intelligence Lab</a>
+    <p class="tag neutral" id="mode" data-i18n>Connecting…</p>
+    <div class="workspace-top-actions">
+      <label><span class="visually-hidden" data-i18n>Interface language</span><select id="ui-language">
+        <option value="en" lang="en">English</option><option value="zh-CN" lang="zh-CN">简体中文</option>
+      </select></label>
+      <button class="text-button" type="button" id="reload" data-i18n>Reload file</button><a href="../guide.html" data-i18n>Guide</a>
+    </div>
+  </div></header>
+  <div class="app-frame">
+    <aside class="sidebar">
+      <nav id="views" aria-label="Workspace sections" data-i18n-aria>
+        <button type="button" data-view="pipeline" data-i18n>Pipeline</button>
+        <button type="button" data-view="evidence" data-i18n>Evidence library</button>
+        <button type="button" data-view="opportunities" data-i18n>Opportunities</button>
+        <button type="button" data-view="settings" data-i18n>Settings</button>
+      </nav>
+      <p data-i18n>Data is saved to your local JSON file.</p>
+    </aside>
+    <main id="content" class="workspace-content">
+      <p id="activity" role="status" aria-live="polite"></p>
+      <div id="view"><p data-i18n>Opening workspace…</p></div>
+    </main>
+  </div>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="editor-form">
+      <div class="dialog-heading"><h2 id="editor-title"></h2><button class="text-button" type="button" id="close-editor" data-i18n>Cancel</button></div>
+      <p class="muted" id="editor-hint"></p>
+      <div id="form-fields"></div>
+      <p id="editor-error" role="alert"></p>
+      <button class="button primary" id="save-editor" type="submit" data-i18n>Save</button>
+    </form>
+  </dialog>
+  <dialog id="preview" aria-labelledby="preview-title">
+    <div class="dialog-heading"><h2 id="preview-title"></h2><button class="text-button" type="button" id="close-preview" data-i18n>Close</button></div>
+    <p class="muted" id="preview-hint" data-i18n>Review the draft and remove internal notes or sensitive source references before sharing it.</p>
+    <pre id="material-text"></pre>
+    <a class="button primary" id="download-material" data-i18n>Download Markdown</a>
+  </dialog>
+</body>
+</html>

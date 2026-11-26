@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Run Career Intelligence Lab locally and install its agent skills.">
+  <title>Quickstart · Career Intelligence Lab</title>
+  <link rel="icon" href="favicon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="demo.mjs"></script>
+</head>
+<body>
+  <header class="topbar"><div class="shell nav">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Career Intelligence Lab</a>
+    <div class="nav-tools">
+      <a href="./#demo" data-i18n>Interactive demo</a>
+      <label><span class="visually-hidden" data-i18n>Interface language</span><select id="ui-language">
+        <option value="en" lang="en">English</option><option value="zh-CN" lang="zh-CN">简体中文</option>
+      </select></label>
+    </div>
+  </div></header>
+  <main class="guide shell">
+    <p class="eyebrow" data-i18n>Technical guide</p>
+    <h1 data-i18n>Run the lab locally.</h1>
+    <p data-i18n>Run the workspace with Node.js 22 or newer. The app needs no package installation, server account or model key.</p>
+    <h2 id="quickstart" data-i18n>Try the synthetic workspace</h2>
+    <p data-i18n>Open a terminal in the project folder, run the command below and open the printed workspace URL. The synthetic file is created in a new temporary directory each time.</p>
+    <pre><code>npm start</code></pre>
+    <p data-i18n>Use Opportunities to investigate a role and inspect its mapping. Verify the fictional latent match, create a material version and compare its evidence ledger with the JD.</p>
+    <h2 id="workspace" data-i18n>Create your private workspace</h2>
+    <p data-i18n>Create a folder outside the public repository and outside any cloud-sync location if you want the file kept only on your machine. Replace the example path with an absolute path inside that folder.</p>
+    <pre><code>node tools/career.mjs init --data "/your/private/career.json"
+node tools/career.mjs serve --data "/your/private/career.json"</code></pre>
+    <ol>
+      <li data-i18n>Build your evidence library from concrete claims that link to source excerpts, artifact paths or documents.</li>
+      <li data-i18n>Record an advertised role or inferred lead with dated public sources. Copy individual JD requirements into the matching view.</li>
+      <li data-i18n>Verify candidate evidence and each mapping. Use Evidence Missing until you can verify a real gap or support the claim.</li>
+      <li data-i18n>Create and download a Markdown draft. Keep its evidence ledger and review notes in your private workspace.</li>
+    </ol>
+    <h2 id="languages" data-i18n>Set your language and market</h2>
+    <p data-i18n>Use the header to switch the interface language. In the workspace, open Settings to choose the source default, report language, document language and target market independently.</p>
+    <p data-i18n>For Chinese-source practice, run the command below. The synthetic evidence includes parallel wording to try both translation directions.</p>
+    <pre><code>npm start -- --source-language zh-CN</code></pre>
+    <p data-i18n>Save the original claim and source before adding translated wording. Check scope, ownership and any numbers against the original before marking the translation verified.</p>
+    <p data-i18n>Recruitment conventions depend on the employer. Choose a market template, then follow the actual advert’s instructions.</p>
+    <h2 id="skills" data-i18n>Install Agent Skills</h2>
+    <p data-i18n>Open the repository in Codex to discover its skills. For a private workspace, copy the three complete skill folders from .agents/skills/ into the private workspace’s .agents/skills/. Give the agent the authorised data path and a read-only path to the CLI.</p>
+    <ul>
+      <li><code>$career-research</code> <span data-i18n>finds public roles and inferred opportunities, and records dated sources.</span></li>
+      <li><code>$career-evidence</code> <span data-i18n>inventories experience, maps requirements and prepares verification questions.</span></li>
+      <li><code>$career-application</code> <span data-i18n>prepares reviewed drafts in the requested language and market format, and records feedback.</span></li>
+    </ul>
+    <p data-i18n>Claude Code uses .claude/skills/ and slash commands. The documented format is compatible. Runtime testing in Claude Code remains pending.</p>
+    <p><a href="https://agentskills.io/specification" data-i18n>Agent Skills specification</a> · <a href="https://code.claude.com/docs/en/skills" data-i18n>Claude Code skills</a></p>
+    <h2 id="privacy" data-i18n>Privacy and data ownership</h2>
+    <p data-i18n>The public site loads bundled synthetic cases. The local app uses one JSON file and a loopback service, with no telemetry or model integration.</p>
+    <p data-i18n>An agent backed by a cloud model may send the local content it reads to its provider. Review its access, model settings, backups and folder sync before using real records.</p>
+    <h2 id="usability" data-i18n>Usability feedback</h2>
+    <p data-i18n>Future usability studies will be opt-in and use synthetic tasks. Participants will review a minimal payload before sharing it. Career records and application outcomes stay outside usability studies.</p>
+    <h2 id="github" data-i18n>GitHub and implementation notes</h2>
+    <p data-i18n>The source tree contains the data contract, product requirements, research notes, test cases and deployment instructions.</p>
+    <p id="local-source" data-i18n>In a local checkout, see README.md and docs/. A Pages build uses the configured GitHub repository for source links.</p>
+    <p id="published-source" hidden><a data-repo-link data-i18n>Project GitHub repository</a> · <a data-repo-link data-repo-path="/tree/HEAD/docs" data-i18n>Product and engineering documentation</a> · <a data-repo-link data-repo-path="/tree/HEAD/docs/zh-CN" data-i18n>Documentation in Chinese</a></p>
+    <p><a href="https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site" data-i18n>GitHub Pages configuration guide</a></p>
+  </main>
+</body>
+</html>

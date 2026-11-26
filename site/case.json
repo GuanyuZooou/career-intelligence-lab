@@ -1,0 +1,308 @@
+{
+  "schemaVersion": 2,
+  "mode": "synthetic",
+  "profile": {
+    "name": "Maya Chen",
+    "summary": "A fictional doctoral researcher in computational materials, exploring the transition to applied engineering."
+  },
+  "evidence": [
+    {
+      "id": "ev-01",
+      "title": "Thermal model validation",
+      "claim": "Built a thermal transport model in Python and compared its predictions with laboratory measurements across three boundary conditions.",
+      "source": "Synthetic thermal validation notebook · section 2",
+      "skills": [
+        "Python",
+        "Thermal modelling"
+      ],
+      "review": "verified",
+      "language": "en",
+      "translations": {
+        "zh-CN": {
+          "title": "热模型验证",
+          "claim": "用 Python 建立传热模型，并将预测结果与三种边界条件下的实验室测量结果进行对比。",
+          "review": "verified"
+        }
+      }
+    },
+    {
+      "id": "ev-02",
+      "title": "Instrument data quality",
+      "claim": "Built a reproducible Python pipeline that flagged inconsistent instrument readings before analysis.",
+      "source": "Synthetic instrument pipeline note · quality checks",
+      "skills": [
+        "Data validation",
+        "Reproducibility"
+      ],
+      "review": "verified",
+      "language": "en",
+      "translations": {
+        "zh-CN": {
+          "title": "仪器数据质量控制",
+          "claim": "构建可复现的 Python 数据处理流程，在分析前标记不一致的仪器读数。",
+          "review": "verified"
+        }
+      }
+    },
+    {
+      "id": "ev-03",
+      "title": "Failure triage in a lab handover",
+      "claim": "Created and tested a decision tree that helped colleagues differentiate sensor drift, calibration error and material defects.",
+      "source": "Synthetic lab handover record · diagnostic decision tree",
+      "skills": [
+        "Troubleshooting",
+        "Lab handover"
+      ],
+      "review": "verified",
+      "language": "en",
+      "translations": {
+        "zh-CN": {
+          "title": "实验交接中的故障排查",
+          "claim": "设计并测试一棵诊断决策树，帮助同事区分传感器漂移、校准误差和材料缺陷。",
+          "review": "verified"
+        }
+      }
+    },
+    {
+      "id": "ev-04",
+      "title": "Technical brief for project partners",
+      "claim": "Summarised measurement uncertainty, model assumptions and next experiments in a briefing for engineering collaborators.",
+      "source": "Synthetic partner briefing · uncertainty and next steps",
+      "skills": [
+        "Technical communication"
+      ],
+      "review": "verified",
+      "language": "en",
+      "translations": {
+        "zh-CN": {
+          "title": "面向项目合作方的技术简报",
+          "claim": "为工程合作方撰写简报，概述测量不确定性、模型假设和下一步实验。",
+          "review": "verified"
+        }
+      }
+    }
+  ],
+  "opportunities": [
+    {
+      "id": "op-thermal",
+      "title": "Thermal Systems Engineer",
+      "organization": "Northstar Materials",
+      "kind": "advertised",
+      "status": "preparing",
+      "summary": "Illustrative role building and validating thermal models for pilot-scale insulation systems.",
+      "requirements": [
+        {
+          "id": "req-01",
+          "text": "Build and validate thermal models in Python",
+          "priority": "essential"
+        },
+        {
+          "id": "req-02",
+          "text": "Improve quality checks on pilot-line data",
+          "priority": "essential"
+        },
+        {
+          "id": "req-03",
+          "text": "Lead structured root-cause investigations",
+          "priority": "essential"
+        },
+        {
+          "id": "req-04",
+          "text": "Operate industrial vacuum furnaces",
+          "priority": "desirable"
+        },
+        {
+          "id": "req-05",
+          "text": "Communicate findings to external customers",
+          "priority": "unspecified"
+        }
+      ],
+      "mappings": [
+        {
+          "requirementId": "req-01",
+          "kind": "direct",
+          "evidenceIds": [
+            "ev-01"
+          ],
+          "rationale": "The notebook documents both Python model development and validation against measurements.",
+          "review": "verified",
+          "confirmation": "Fictional candidate confirmed personal ownership of model and validation."
+        },
+        {
+          "requirementId": "req-02",
+          "kind": "transferable",
+          "evidenceIds": [
+            "ev-02"
+          ],
+          "rationale": "The same checks transfer from instrument measurements to pilot-line data. Production-scale experience remains unestablished.",
+          "review": "verified",
+          "confirmation": "Fictional candidate verified the scope of the lab data workflow."
+        },
+        {
+          "requirementId": "req-03",
+          "kind": "latent",
+          "evidenceIds": [
+            "ev-03"
+          ],
+          "rationale": "A lab handover contains signs of structured diagnostic reasoning. Confirm who owned the investigation and which causes the tests ruled out.",
+          "review": "pending",
+          "confirmation": ""
+        },
+        {
+          "requirementId": "req-04",
+          "kind": "gap",
+          "evidenceIds": [],
+          "rationale": "The candidate confirmed no hands-on vacuum furnace operation.",
+          "review": "verified",
+          "confirmation": "Fictional candidate confirmed experience was limited to benchtop ovens."
+        }
+      ],
+      "research": [
+        {
+          "id": "src-01",
+          "area": "role",
+          "assertion": "The illustrative advert places this role in pilot-scale insulation development.",
+          "source": "Synthetic Northstar role brief · responsibilities",
+          "observedOn": "2026-09-01",
+          "confidence": "documented",
+          "language": "en",
+          "translations": {
+            "zh-CN": {
+              "assertion": "虚构招聘公告表明，该岗位在中试规模的隔热系统研发团队。",
+              "review": "verified"
+            }
+          }
+        },
+        {
+          "id": "src-02",
+          "area": "team",
+          "assertion": "Pilot commissioning may create a need for systematic troubleshooting.",
+          "source": "Synthetic Northstar pilot project announcement",
+          "observedOn": "2026-09-02",
+          "confidence": "hypothesis",
+          "language": "en",
+          "translations": {
+            "zh-CN": {
+              "assertion": "中试设备调试可能带来对系统化故障排查的需求。",
+              "review": "verified"
+            }
+          }
+        },
+        {
+          "id": "src-03",
+          "area": "funding",
+          "assertion": "The funding source for the position is unconfirmed.",
+          "source": "",
+          "observedOn": "2026-09-02",
+          "confidence": "unknown",
+          "language": "en",
+          "translations": {
+            "zh-CN": {
+              "assertion": "该岗位的资金来源尚未确认。",
+              "review": "verified"
+            }
+          }
+        }
+      ],
+      "materials": [],
+      "feedback": [
+        {
+          "id": "fb-01",
+          "channel": "adviser",
+          "date": "2026-09-03",
+          "observation": "The diagnostic decision tree may demonstrate root-cause analysis if personal ownership is clear.",
+          "nextStep": "Check which branches Maya designed and tested herself."
+        }
+      ],
+      "language": "en"
+    },
+    {
+      "id": "op-research",
+      "title": "Research Data Engineer",
+      "organization": "Aster Metrology Lab",
+      "kind": "lead",
+      "status": "researching",
+      "summary": "Illustrative opportunity inferred from a new grant for a shared measurement data platform. Hiring is unconfirmed.",
+      "requirements": [
+        {
+          "id": "req-01",
+          "text": "Build repeatable Python pipelines for measurement data",
+          "priority": "unspecified"
+        },
+        {
+          "id": "req-02",
+          "text": "Explain uncertainty to interdisciplinary partners",
+          "priority": "unspecified"
+        },
+        {
+          "id": "req-03",
+          "text": "Administer shared research databases",
+          "priority": "unspecified"
+        }
+      ],
+      "mappings": [
+        {
+          "requirementId": "req-01",
+          "kind": "direct",
+          "evidenceIds": [
+            "ev-02"
+          ],
+          "rationale": "The pipeline note documents repeatable Python validation for instrument data.",
+          "review": "verified",
+          "confirmation": "Fictional candidate confirmed personal ownership of the pipeline."
+        },
+        {
+          "requirementId": "req-02",
+          "kind": "transferable",
+          "evidenceIds": [
+            "ev-04"
+          ],
+          "rationale": "The briefing shows uncertainty communication, with the audience limited to engineering collaborators.",
+          "review": "verified",
+          "confirmation": "Fictional candidate confirmed the audience and scope."
+        }
+      ],
+      "research": [
+        {
+          "id": "src-04",
+          "area": "funding",
+          "assertion": "The synthetic grant funds development of a shared measurement platform.",
+          "source": "Synthetic Aster grant abstract · work package 2",
+          "observedOn": "2026-09-04",
+          "confidence": "documented",
+          "language": "en",
+          "translations": {
+            "zh-CN": {
+              "assertion": "合成资助项目支持共享测量平台的建设。",
+              "review": "verified"
+            }
+          }
+        },
+        {
+          "id": "src-05",
+          "area": "needs",
+          "assertion": "A role with pipeline ownership could emerge; the grant does not establish a vacancy.",
+          "source": "Synthetic Aster grant abstract · work package 2",
+          "observedOn": "2026-09-04",
+          "confidence": "hypothesis",
+          "language": "en",
+          "translations": {
+            "zh-CN": {
+              "assertion": "未来可能出现负责数据流程的岗位，现有资助记录未确认招聘。",
+              "review": "verified"
+            }
+          }
+        }
+      ],
+      "materials": [],
+      "feedback": [],
+      "language": "en"
+    }
+  ],
+  "preferences": {
+    "sourceLanguage": "en",
+    "reportLanguage": "en",
+    "documentLanguage": "en",
+    "market": "uk"
+  }
+}

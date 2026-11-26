@@ -1,0 +1,9 @@
+/dist/
+/private/
+/output/
+/.playwright-cli/
+node_modules/
+.env
+.env.*
+*.lock-workspace
+*.pending-workspace

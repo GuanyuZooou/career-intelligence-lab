@@ -1,0 +1,175 @@
+import { createServer } from "node:http";
+import { mkdtempSync, readFileSync, realpathSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { coverage, emptyWorkspace, mappingRows, validateWorkspace } from "../site/core.mjs";
+import { localizeSyntheticCase } from "../site/case-localization.mjs";
+import { publicFiles } from "./public-files.mjs";
+import { commitWorkspace, initializeWorkspace, maxWorkspaceBytes, readWorkspace, WorkspaceConflict } from "./workspace-file.mjs";
+
+const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
+const homePage = new URL("../site/", import.meta.url);
+
+function outsideProject(path, exists) {
+  const target = exists ? realpathSync(path) : join(realpathSync(dirname(path)), basename(path));
+  const subpath = relative(root, target);
+  if (!subpath || (!isAbsolute(subpath) && subpath !== ".." && !subpath.startsWith(".." + sep))) {
+    throw new Error("Choose a workspace JSON file outside the product repository.");
+  }
+  return target;
+}
+
+function json(response, code, data) {
+  response.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  response.end(JSON.stringify(data));
+}
+
+async function receiveJSON(request) {
+  if (Number(request.headers["content-length"]) > maxWorkspaceBytes) throw new Error("Workspace exceeds 4 MB.");
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > maxWorkspaceBytes) throw new Error("Workspace exceeds 4 MB.");
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+
+function serve(port, workspacePath) {
+  const privateFiles = {
+    "/workspace/": new URL("../workspace/index.html", import.meta.url),
+    "/workspace/app.mjs": new URL("../workspace/app.mjs", import.meta.url),
+    "/workspace/workspace.css": new URL("../workspace/workspace.css", import.meta.url),
+  };
+  const publicPaths = new Map(publicFiles.map(file => ["/" + file, new URL(file, homePage)]));
+  publicPaths.set("/", publicPaths.get("/index.html"));
+  const types = {
+    html: "text/html; charset=utf-8", mjs: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8",
+    json: "application/json; charset=utf-8", png: "image/png",
+  };
+  const server = createServer(async (request, response) => {
+    const host = `127.0.0.1:${server.address().port}`;
+    const origin = "http://" + host;
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("Content-Security-Policy",
+      "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+    if (request.headers.host !== host) return json(response, 403, { error: "Use the printed loopback URL." });
+    const route = request.url.split("?")[0];
+    if (route === "/api/workspace" && workspacePath) {
+      if (request.headers["x-career-workspace"] !== "1" ||
+          (request.headers.origin && request.headers.origin !== origin)) {
+        return json(response, 403, { error: "Same-origin workspace request required." });
+      }
+      try {
+        if (request.method === "GET") return json(response, 200, readWorkspace(workspacePath));
+        if (request.method === "PUT") {
+          if (request.headers.origin !== origin || request.headers["content-type"] !== "application/json") {
+            return json(response, 403, { error: "Same-origin JSON request required." });
+          }
+          const revision = request.headers["if-match"];
+          if (!/^[a-f0-9]{64}$/.test(revision ?? "")) return json(response, 428, { error: "Workspace revision required." });
+          return json(response, 200, commitWorkspace(workspacePath, await receiveJSON(request), revision));
+        }
+        return json(response, 405, { error: "Unsupported workspace method." });
+      } catch (error) {
+        return json(response, error instanceof WorkspaceConflict ? 409 : 400, { error: error.message });
+      }
+    }
+    if (request.method !== "GET") return json(response, 405, { error: "Only GET is available for this path." });
+    if (route === "/repository.json") return json(response, 200, { repo: "" });
+    const file = publicPaths.get(route) ?? (workspacePath && Object.hasOwn(privateFiles, route) ? privateFiles[route] : undefined);
+    if (!file) return json(response, 404, { error: "Unknown page." });
+    try {
+      const body = await readFile(file);
+      const extension = file.pathname.split(".").at(-1);
+      response.writeHead(200, { "Content-Type": types[extension], "Cache-Control": "no-store" });
+      response.end(body);
+    } catch {
+      json(response, 404, { error: "Page unavailable." });
+    }
+  });
+  server.on("error", error => {
+    console.error(error.code === "EADDRINUSE" ? "Port is already in use. Choose another --port." : error.message);
+    process.exitCode = 1;
+  });
+  server.listen(port, "127.0.0.1", () => {
+    console.log(`Public demo: http://127.0.0.1:${server.address().port}/`);
+    if (workspacePath) console.log(`Workspace: http://127.0.0.1:${server.address().port}/workspace/\nData file: ${workspacePath}`);
+  });
+}
+
+const help = `Career Intelligence Lab · Node.js 22+
+  demo [--port 4173] [--source-language en|zh-CN]
+                                         Start the public and synthetic workspace demos
+  site [--port 4173]                      Serve only the public demo
+  init --data PATH [--sample] [--source-language en|zh-CN]
+                                         Create a private or synthetic workspace outside this project
+  serve --data PATH [--port 4173]         Open a specific workspace
+  validate --data PATH                    Check records and show requirement coverage
+  revision --data PATH                    Print the current revision before reading or proposing edits
+  apply --data PATH --from PATH --expect REVISION
+                                         Validate and apply a proposed snapshot with a revision check
+`;
+
+try {
+  const { values, positionals } = parseArgs({
+    options: {
+      data: { type: "string" }, from: { type: "string" }, expect: { type: "string" },
+      port: { type: "string", default: "4173" }, sample: { type: "boolean" }, help: { type: "boolean" },
+      "source-language": { type: "string", default: "en" },
+    },
+    allowPositionals: true,
+  });
+  const [command] = positionals;
+  const port = Number(values.port);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Expected a valid TCP port.");
+  const sourceLanguage = values["source-language"];
+  if (!["en", "zh-CN"].includes(sourceLanguage)) throw new Error("Use --source-language en or zh-CN.");
+  const sample = () => localizeSyntheticCase(
+    validateWorkspace(JSON.parse(readFileSync(new URL("case.json", homePage), "utf8"))), sourceLanguage);
+  const commands = ["init", "serve", "validate", "revision", "apply"];
+  if (!command || values.help) console.log(help);
+  else if (command === "site") serve(port);
+  else if (command === "demo") {
+    const file = join(mkdtempSync(join(tmpdir(), "career-lab-")), "synthetic.json");
+    initializeWorkspace(file, sample());
+    serve(port, file);
+  } else if (commands.includes(command)) {
+    if (!values.data) throw new Error("--data is required.");
+    const path = outsideProject(resolve(values.data), command !== "init");
+    if (command === "init") {
+      const data = values.sample ? sample() : emptyWorkspace();
+      data.preferences.sourceLanguage = sourceLanguage;
+      initializeWorkspace(path, data);
+      console.log(`Created ${path}`);
+    }
+    if (command === "serve") {
+      readWorkspace(path);
+      serve(port, path);
+    }
+    if (command === "validate") {
+      const { data } = readWorkspace(path);
+      console.log(JSON.stringify({
+        status: "valid", mode: data.mode, opportunities: data.opportunities.map(opportunity => ({
+          id: opportunity.id, ...coverage(mappingRows(data, opportunity)),
+        })),
+      }, null, 2));
+    }
+    if (command === "revision") console.log(readWorkspace(path).revision);
+    if (command === "apply") {
+      if (!values.from || !/^[a-f0-9]{64}$/.test(values.expect ?? "")) throw new Error("--from and --expect revision are required.");
+      const proposal = outsideProject(resolve(values.from), true);
+      if (proposal === path) throw new Error("--from must be a separate proposal file.");
+      const { data } = readWorkspace(proposal);
+      console.log(commitWorkspace(path, data, values.expect).revision);
+    }
+  } else throw new Error(help);
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

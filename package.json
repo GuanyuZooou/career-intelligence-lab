@@ -1,0 +1,13 @@
+{
+  "name": "career-intelligence-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node tools/career.mjs demo",
+    "site": "node tools/career.mjs site",
+    "build": "node tools/build.mjs",
+    "test": "node --test"
+  }
+}
