@@ -1,16 +1,16 @@
 # 工作台数据与 Agent 交接
 
 [English](../workspace.md) · 简体中文
-## 数据合同 v2
+## 数据合同 v3
 
 以 [合成档案](../../site/case.json) 为可运行示例，[规则模块](../../site/core.mjs) 为验证实现。记录使用稳定的小写 ID，映射通过机会内的 `requirementId` 和全局证据 ID 连接。日期为 ISO 日历日期 `YYYY-MM-DD`。文档路径、URL、页码或经过授权的来源摘录可作定位符。
 
 | 字段 | 内容 |
 | --- | --- |
-| `schemaVersion`、`mode` | 目前版本为 2。模式在建立文件时选定，`private` 或 `synthetic` |
+| `schemaVersion`、`mode` | 目前版本为 3。模式在建立文件时选定，`private` 或 `synthetic` |
 | `preferences` | `sourceLanguage`、`reportLanguage`、`documentLanguage`、`market` 分别保存来源默认、报告、材料和目标市场。输出语言为 `en` 或 `zh-CN`，来源也可以用 `und`。市场代码为 `uk`、`us`、`cn` |
 | `profile` | 候选人显示名称 `name` 和方向 `summary` |
-| `evidence[]` | `id`、`title`、`claim`、`source`、`skills[]`、`review`、`language`、`translations`。声明记录可复核的个人行为和范围 |
+| `evidence[]` | `id`、`title`、`claim`、`source`、`skills[]`、`review`、`language`、`translations`、`trust`。声明记录可复核的个人行为和范围 |
 | `opportunities[]` | `id`、`title`、`organization`、`kind`、`status`、`summary`（可放 JD 摘录）、`language`，以及下列内嵌记录 |
 | `requirements[]` | `id`、`text`、`priority`。推断线索上的要求也属推断 |
 | `mappings[]` | `requirementId`、`kind`、`evidenceIds[]`、`rationale`、`review`、`confirmation`。未映射的需求视为 Evidence Missing |
@@ -28,7 +28,13 @@
 
 经候选人确认的映射采用 `review: "verified"`，确认字段应记录用户确认的贡献与范围。证据也要独立确认。修改证据标题、声明、来源或 JD 要求文本会重开审核。改变已确认缺口对应的要求后，该项回到缺乏证据。历史材料版本以生成当时的证据为准。
 
-译文以目标语言为键。证据译文含 `title`、`claim`、`review`，调查笔记译文含 `assertion`、`review`。先标记来源语言，再录入译文。改写已存的译文或原文会重置关联译文的复核。跨语言生成时，映射、证据、所用译文均需核实。已有 v1 档案读取后会将原文标为 `und`，成功保存后升级为 v2。历史草稿内容保持原样。新草稿使用该证据前需标记其原文语言。
+译文以目标语言为键。证据译文含 `title`、`claim`、`review`，调查笔记译文含 `assertion`、`review`。先标记来源语言，再录入译文。改写已存的译文或原文会重置关联译文的复核。跨语言生成时，映射、证据、所用译文均需核实。
+
+v1/v2 读取时在内存中迁移，旧证据的披露默认仅限私用，修订号从 1 起，历史为空。保存才写 v3。旧草稿原样保留为内部稿，v1 来源需补语言才能生成新稿。回退版本前请使用首次保存之前的副本。
+
+`trust` 包含 `disclosure`、`factVersion`、`lockedOn`、`quantities`、`corrections` 和 `wordings`。记录数值时保留十进制原值、单位、统计范围、来源、核实方法、限制及批准措辞。锁定后使用带理由的纠正，工作台保存前后值并重开关联复核。批准和驳回措辞均可追溯，批准只适用于核实时的事实修订。扩大披露范围须先核实并保存证据。
+
+材料快照记录受众、主动删减原因及引用的事实修订。可比较本地版本，也可用 `review-material` 审核带证据 ID 的外部 JSON 草稿。分享稿以当前披露规则和证据审核为准，内部来源和备注不会进入分享副本。公开副本也省略候选人、岗位和雇主元数据。已导出的文件需由用户管理。字段与 CLI 示例见[英文工作台合同](../workspace.md)。
 
 ## 用智能体安全更新
 

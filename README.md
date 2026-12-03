@@ -33,6 +33,8 @@ node tools/career.mjs serve --data "/path/to/private/career.json"
 
 Choose default source language, analysis report language, document language and target market in **Settings**. Source records can override the default. Add and check a translation against the original before using it in a cross-language draft. The app stores the original claim, evidence ID and original source alongside its reviewed wording.
 
+In **Evidence library**, open **Facts, wording and disclosure** to record counting scope, lock verified facts, capture corrections and review wording. In **Materials**, choose an audience, record deliberate omissions, then compare versions or inspect a shareable copy. Older workspaces open with private evidence defaults and save as version 3. Keep a copy of the old file if you plan to switch back to an older app version.
+
 The app writes one UTF-8 JSON file via a loopback service. Cloud-backed agents may send file content they read to their model provider. The app itself has no model calls, telemetry or background upload.
 
 ## Agent Skills
@@ -54,5 +56,7 @@ Example: “Use `$career-evidence` with the authorized synthetic JSON. Review th
 - [Data contract, migration and agent handoff](docs/workspace.md)
 - [Internationalisation and opt-in usability design](docs/i18n-and-usability.md)
 - [Validation and GitHub Pages release](docs/validation-and-release.md)
+- [Founder study and friction-to-feature map](docs/research/founder-field-study.md)
+- [Phase 1 acceptance cases](docs/evaluation/evidence-regression-cases.md) and [workflow measurement protocol](docs/evaluation/application-workflow-cases.md)
 
 Run `npm test` for the synthetic acceptance cases and `npm run build` for the static Pages artifact. Code and project documentation use the [MIT license](LICENSE).

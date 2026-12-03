@@ -125,13 +125,15 @@ test("report language is independent and includes reviewed findings alongside la
   assert.ok(!renderReport(data, role(data)).includes(role(data).research[0].translations["zh-CN"].assertion));
 });
 
-test("v1 workspaces load and retain their legacy draft text across a v2 save", t => {
+test("v1 workspaces load and retain their legacy draft text across a v3 save", t => {
   const data = sample();
   const oldMaterial = material(data);
   for (const key of ["language", "market", "roleLanguage"]) delete oldMaterial.snapshot[key];
+  delete oldMaterial.snapshot.release;
   for (const claim of oldMaterial.snapshot.claims) {
     delete claim.sourceLanguage;
     delete claim.sourceText;
+    delete claim.evidenceRevision;
   }
   const previous = renderMaterial(oldMaterial);
   role(data).materials.push(oldMaterial);
@@ -140,6 +142,7 @@ test("v1 workspaces load and retain their legacy draft text across a v2 save", t
   for (const item of data.evidence) {
     delete item.language;
     delete item.translations;
+    delete item.trust;
   }
   for (const op of data.opportunities) {
     delete op.language;
@@ -151,12 +154,12 @@ test("v1 workspaces load and retain their legacy draft text across a v2 save", t
   const path = join(testDirectory(t, "migration"), "career.json");
   writeFileSync(path, JSON.stringify(data));
   const { data: migrated, revision } = readWorkspace(path);
-  assert.equal(migrated.schemaVersion, 2);
+  assert.equal(migrated.schemaVersion, 3);
   assert.equal(JSON.parse(readFileSync(path)).schemaVersion, 1);
   assert.equal(migrated.evidence[0].language, "und");
   assert.throws(() => material(migrated), /in the document language/);
   const saved = commitWorkspace(path, migrated, revision).data;
-  assert.equal(JSON.parse(readFileSync(path)).schemaVersion, 2);
+  assert.equal(JSON.parse(readFileSync(path)).schemaVersion, 3);
   assert.equal(renderMaterial(role(saved).materials[0]), previous);
 });
 
@@ -300,7 +303,7 @@ test("public build stages only named synthetic assets and rejects unexpected out
   cli("--repo", "example/career-lab");
   const dist = join(directory, "dist");
   const files = [".nojekyll", "case-localization.mjs", "case.json", "core.mjs", "demo.mjs", "favicon.png", "guide.html",
-    "i18n.mjs", "index.html", "locale.mjs", "repository.json", "styles.css", "zh-CN.mjs"];
+    "i18n.mjs", "index.html", "locale.mjs", "repository.json", "styles.css", "trust.mjs", "validation.mjs", "zh-CN.mjs"];
   assert.deepEqual(readdirSync(dist).sort(), files);
   assert.equal(JSON.parse(readFileSync(join(dist, "repository.json"))).repo, "example/career-lab");
   assert.equal(JSON.parse(readFileSync(join(dist, "case.json"))).mode, "synthetic");

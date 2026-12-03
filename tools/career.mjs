@@ -5,7 +5,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { coverage, emptyWorkspace, mappingRows, validateWorkspace } from "../site/core.mjs";
+import { coverage, emptyWorkspace, mappingRows, renderMaterial, renderShareableMaterial, validateWorkspace } from "../site/core.mjs";
+import { auditMaterial, auditProposal, compareMaterials, crossMaterialFindings } from "../site/trust.mjs";
 import { localizeSyntheticCase } from "../site/case-localization.mjs";
 import { publicFiles } from "./public-files.mjs";
 import { commitWorkspace, initializeWorkspace, maxWorkspaceBytes, readWorkspace, WorkspaceConflict } from "./workspace-file.mjs";
@@ -114,6 +115,10 @@ const help = `Career Intelligence Lab · Node.js 22+
   revision --data PATH                    Print the current revision before reading or proposing edits
   apply --data PATH --from PATH --expect REVISION
                                          Validate and apply a proposed snapshot with a revision check
+  review-material --data PATH --opportunity ID [--material ID | --from PATH] [--against ID]
+                                         Inspect a saved or proposed draft; return JSON findings
+  export-material --data PATH --opportunity ID --material ID [--share]
+                                         Print an internal Markdown draft or checked shareable copy
 `;
 
 try {
@@ -122,6 +127,7 @@ try {
       data: { type: "string" }, from: { type: "string" }, expect: { type: "string" },
       port: { type: "string", default: "4173" }, sample: { type: "boolean" }, help: { type: "boolean" },
       "source-language": { type: "string", default: "en" },
+      opportunity: { type: "string" }, material: { type: "string" }, against: { type: "string" }, share: { type: "boolean" },
     },
     allowPositionals: true,
   });
@@ -132,7 +138,7 @@ try {
   if (!["en", "zh-CN"].includes(sourceLanguage)) throw new Error("Use --source-language en or zh-CN.");
   const sample = () => localizeSyntheticCase(
     validateWorkspace(JSON.parse(readFileSync(new URL("case.json", homePage), "utf8"))), sourceLanguage);
-  const commands = ["init", "serve", "validate", "revision", "apply"];
+  const commands = ["init", "serve", "validate", "revision", "apply", "review-material", "export-material"];
   if (!command || values.help) console.log(help);
   else if (command === "site") serve(port);
   else if (command === "demo") {
@@ -167,6 +173,33 @@ try {
       if (proposal === path) throw new Error("--from must be a separate proposal file.");
       const { data } = readWorkspace(proposal);
       console.log(commitWorkspace(path, data, values.expect).revision);
+    }
+    if (command === "review-material" || command === "export-material") {
+      const { data } = readWorkspace(path);
+      const op = data.opportunities.find(item => item.id === values.opportunity);
+      if (!op) throw new Error("Choose an existing opportunity ID with --opportunity.");
+      const selected = op.materials.find(item => item.id === values.material);
+      if (command === "export-material") {
+        if (!selected) throw new Error("Choose an existing material ID with --material.");
+        process.stdout.write(values.share ? renderShareableMaterial(data, selected) : renderMaterial(selected));
+      } else {
+        if (Boolean(values.material) === Boolean(values.from)) throw new Error("Choose --material or --from.");
+        const baseline = op.materials.find(item => item.id === values.against);
+        if (values.against && !baseline) throw new Error("Unknown baseline material ID.");
+        let report;
+        if (values.from) {
+          const raw = readFileSync(outsideProject(resolve(values.from), true));
+          if (raw.length > maxWorkspaceBytes) throw new Error("Proposal exceeds the 4 MB limit.");
+          report = auditProposal(data, JSON.parse(raw.toString("utf8").replace(/^\uFEFF/, "")), baseline);
+        } else {
+          if (!selected) throw new Error("Choose an existing material ID with --material.");
+          report = {
+            findings: auditMaterial(data, selected), changes: baseline ? compareMaterials(baseline, selected) : [],
+            crossMaterial: crossMaterialFindings(data, selected),
+          };
+        }
+        console.log(JSON.stringify(report, null, 2));
+      }
     }
   } else throw new Error(help);
 } catch (error) {

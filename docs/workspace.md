@@ -2,18 +2,18 @@
 
 English · [简体中文](zh-CN/workspace.md)
 
-## Version 2
+## Version 3
 
 The [synthetic fixture](../site/case.json) is a runnable example and the [shared engine](../site/core.mjs) validates it. Fields and IDs use English identifiers regardless of content. Dates are ISO calendar days. A locator can be a URL, page, artifact or approved excerpt.
 
 | Record | Fields and meaning |
 | --- | --- |
-| Workspace | `schemaVersion: 2`, fixed `mode` (`private` or `synthetic`), `preferences`, `profile`, `evidence[]`, `opportunities[]` |
+| Workspace | `schemaVersion: 3`, fixed `mode` (`private` or `synthetic`), `preferences`, `profile`, `evidence[]`, `opportunities[]` |
 | Preferences | `sourceLanguage` (new-record default), `reportLanguage`, `documentLanguage`, `market` |
 | Language codes | `en`, `zh-CN`. Source records also accept `und` for an as-yet unlabelled original |
 | Markets | `uk`, `us`, `cn`. The actual advert takes precedence over the market template |
 | Profile | `name`, `summary` |
-| Evidence | `id`, `title`, `claim`, `source`, `skills[]`, `review`, `language`, `translations` |
+| Evidence | `id`, `title`, `claim`, `source`, `skills[]`, `review`, `language`, `translations`, `trust` |
 | Opportunity | `id`, `title`, `organization`, `kind`, `status`, `summary`, `language`, `requirements[]`, `mappings[]`, `research[]`, `materials[]`, `feedback[]` |
 | Requirement | `id`, original `text`, `priority`. Uses the containing JD’s language |
 | Mapping | `requirementId`, `kind`, `evidenceIds[]`, `rationale`, `review`, `confirmation`. A verified mapping requires a confirmation record |
@@ -25,9 +25,27 @@ An evidence translation is keyed by the alternate language and contains `title`,
 
 Each requirement is `direct`, `transferable`, `latent`, `gap` or `missing`. Require candidate confirmation for a gap or any verified match. Drafts use verified mappings and verified original evidence. Every linked item must also have verified wording in the selected output language. The review section distinguishes a language blocker from missing evidence or a genuine gap. Localised analysis reports preserve original quotations and use checked alternate findings when available.
 
+### Evidence trust and draft review
+
+`trust` contains `disclosure` (private, application or public), `factVersion`, optional lock date `lockedOn` (null before locking), `quantities[]`, `corrections[]` and `wordings[]`. Each quantity has an `id`, decimal-string `value`, `unit`, `scope`, `source`, `method`, `limits` and approved `wording` containing the value. Verify the count and its unit before using it.
+
+After a lock, clone the saved entry, make the proposed changes, call `addCorrection(before, after, on, reason)` from `site/trust.mjs`, then apply the revision-matched proposal. Keep the submitted `factVersion` equal to the saved value. Factual edits advance the revision, reset evidence, translation and mapping review, and return disclosure to private. A correction stores `version`, `on`, `reason`, `before` and `after`. Verify the saved evidence separately before reapproving language, mapping or disclosure. Wording decisions contain `id`, `version`, `on`, `language`, `text`, `decision` (approved or rejected) and `reason`. Append a new decision rather than changing history. Use the user’s confirmation for widening disclosure or approving wording.
+
+New material claims freeze `evidenceRevision`. The snapshot’s `release` has `audience` (internal, application or public), `useApproved`, and `omissions[]` of `{evidenceId, reason}`. The default is internal and uses verified original or translated wording. A deliberate omission removes the evidence and any requirement that needs it. Select **Review changes and consistency** to inspect additions, removals, changed facts, wording and latest cross-material conflicts.
+
+To audit external draft wording, provide a private JSON proposal with `language`, `audience`, `claims: [{evidenceId, text}]` and `omissions: [{evidenceId, reason}]`. This operation is read-only. The result reports findings and optional version differences; inspect it before using the wording.
+
+```sh
+node tools/career.mjs review-material --data "/private/career.json" --opportunity op-thermal --from "/private/proposed-draft.json" --against material-1
+node tools/career.mjs review-material --data "/private/career.json" --opportunity op-thermal --material material-2 --against material-1
+node tools/career.mjs export-material --data "/private/career.json" --opportunity op-thermal --material material-2 --share
+```
+
+`--share` rechecks current evidence and exports a whitelisted view. Without `--share`, Markdown contains internal notes and provenance. Public copies omit candidate, role and employer metadata. Check the literal body before sharing. Existing downloaded files cannot be revoked.
+
 ### Reading old workspaces
 
-The app reads v1 JSON, assigning `und` to original source records until the user labels them. Localised settings are introduced in memory. A normal successful save writes v2. Historical v1 draft snapshots remain unchanged and downloadable. Existing sources may need a language label before contributing to a new version.
+The app reads v1 and v2 JSON without rewriting on load. V1 originals need a language label. V1 and v2 evidence receives private disclosure, revision 1, no lock and empty histories. A normal successful save writes v3. Historical draft snapshots remain unchanged and downloadable as internal copies. Create a new audience-specific draft to use shareable export. Save a private backup before first write if you need to reopen the file in the prior app.
 
 ## Agent handoff
 

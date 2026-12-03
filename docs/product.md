@@ -22,6 +22,8 @@ Coverage counts reviewed requirements with verified evidence. A separate draft c
 
 ## Roadmap
 
+The evidence trust upgrade and its review gates follow the [friction register](research/friction-register.md). Phase 1 is the trust vertical slice. Phase 2 extends opportunity interpretation, capability discovery and candidate-side fit. Phase 3 adds signal lifecycle, communications, application rules, asset planning and retrospectives. Stage-specific acceptance cases and measurement definitions are in the [workflow evaluation protocol](evaluation/application-workflow-cases.md).
+
 1. **Runnable baseline.** Bilingual public demo and onboarding, local workbench, three Agent Skills and bidirectional synthetic tests. Provide market templates for UK, US and mainland China. Use user-entered or agent-proposed translations with candidate verification.
 2. **Private pilot.** Use a small real opportunity set with explicit data access. Check source accuracy, coverage, false gap decisions, traceability after rewriting and review time. In a separate opt-in study, collect usability feedback on synthetic tasks only.
 3. **Reusable release.** Test additional skill hosts and employment contexts. Prioritise source connectors, JSON Resume export or offline model integration only where pilots identify recurring work.

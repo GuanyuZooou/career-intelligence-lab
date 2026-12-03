@@ -21,4 +21,6 @@ Classify each requirement:
 
 Each review state is independent of the match type. Mark evidence and mappings verified only when the candidate has explicitly verified the relevant claim, scope and mapping. Coverage counts reviewed requirements. Do not infer hiring likelihood from counts.
 
+Read the saved fact revision and correction history before proposing a change. If a fact is locked, present the before and after values and reason. Append the correction using the workspace contract, then obtain fresh verification for changed evidence and mappings. Record numbers with unit, scope, source, verification method, limitations and authorised wording. Check whether the value counts independent entities, repeated events, files or team totals before reusing it. Treat recorded rejections as binding for the same wording. Approval and wider disclosure require the candidate's explicit direction.
+
 For changes, follow `docs/workspace.md` next to the project's CLI. Present open verification questions alongside the draft mapping. Keep raw records and private research out of the public repository.

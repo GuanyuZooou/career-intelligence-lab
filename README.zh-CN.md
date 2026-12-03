@@ -20,6 +20,8 @@ npm start
 
 顶部可切换 **English / 简体中文**，选择在站点和指南之间保留。工作台「设置」独立控制默认来源语言、分析报告语言、申请材料语言和目标市场。练习中文经历生成英文草稿时，运行 `npm start -- --source-language zh-CN`，打开「热系统工程师」的材料页，选择英文材料。反向练习可用默认英文档案生成中文版本。个人档案中的新译文需对照原文核实后方可用于生成草稿。
 
+在「证据库」展开「事实、措辞与披露」可记录统计口径、锁定事实、纠正数据和审核措辞。进入「申请材料」可选择受众、记录主动删减、比较版本及生成可分享副本。旧档案以私用权限载入，首次成功保存后写入第 3 版。需要回退时请保留旧版档案副本。
+
 ## 建立自己的档案
 
 先创建一个位于公开仓库之外的目录。如果不需要云端同步，也把它放在 Dropbox、OneDrive 等同步目录之外。以下为 Windows PowerShell 示例。
@@ -57,6 +59,8 @@ macOS 或 Linux 可以在不参与同步的目录中创建文件，例如 `mkdir
 - [工作台数据、Agent 文件交接和隐私边界](docs/zh-CN/workspace.md)
 - [国际化与自愿可用性研究](docs/zh-CN/i18n-and-usability.md)
 - [测试矩阵与发布流程](docs/zh-CN/validation-and-release.md)
+- [第一阶段中文审查指南](docs/zh-CN/phase-1.md)
+- [证据回归用例](docs/evaluation/evidence-regression-cases.md)及[工作流测量定义](docs/evaluation/application-workflow-cases.md)
 
 运行 `npm test` 执行自动化测试。运行 `npm run build` 将公开内容写入 `dist/`。配置 GitHub Pages 后，仓库内的 Actions 工作流会为 `main` 构建和部署公开站点。
 

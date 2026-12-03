@@ -1,9 +1,11 @@
 import {
   coverage, createMaterial, feedbackChannels, mappingRows, matchLabels, materialKinds, materialRows, materialTitle,
-  newOpportunity, renderMaterial, renderReport, researchAreas, researchConfidence, statuses, validateWorkspace,
+  newOpportunity, renderMaterial, renderReport, renderShareableMaterial, researchAreas, researchConfidence, statuses, validateWorkspace,
 } from "../core.mjs";
 import { language, t } from "../i18n.mjs";
 import { languages, markets, sourceLanguages } from "../locale.mjs";
+import { addCorrection, auditMaterial, audiences, compareMaterials, crossMaterialFindings, disclosures, emptyTrust, evidenceFacts } from "../trust.mjs";
+import { equalJSON } from "../validation.mjs";
 
 const byId = id => document.getElementById(id);
 const view = byId("view");
@@ -173,15 +175,102 @@ function renderEvidence() {
     sectionHeader(t("Evidence library"), t("Store specific claims with the source that grounds each one."),
       button(t("Add evidence"), () => editEvidence(), "button primary")),
     list(model.evidence.map(item => record(item.title,
-      el("div", "tag-list", tag(item.id), tag(t(sourceLanguages[item.language])), tag(reviewLabel(item.review), item.review === "verified" ? "direct" : "pending")),
+      el("div", "tag-list", tag(item.id), tag(t(sourceLanguages[item.language])), tag(reviewLabel(item.review), item.review === "verified" ? "direct" : "pending"),
+        tag(t(disclosures[item.trust.disclosure])), item.trust.lockedOn ? tag(t("Facts locked")) : null),
       button(t("Edit evidence"), () => editEvidence(item)), el("p", "", item.claim),
       el("p", "", el("strong", "", t("Source") + " · "), item.source),
       Object.entries(item.translations).map(([locale, translation]) => el("div", "source-block",
         el("strong", "", `${languages[locale]} · ${reviewLabel(translation.review)}`),
         el("p", "", translation.title), el("p", "", translation.claim))),
-      item.skills.length ? el("p", "metadata", item.skills.join(" · ")) : null)),
+      item.skills.length ? el("p", "metadata", item.skills.join(" · ")) : null, renderEvidenceTrust(item))),
     t("No evidence yet. Start with a project outcome, a work artifact or a verified example.")),
   ];
+}
+
+const quantityFields = {
+  value: "Value", unit: "Unit", scope: "Counting scope", source: "Number source",
+  method: "Verification method", limits: "Limitations", wording: "Approved quantitative wording",
+};
+
+function renderEvidenceTrust(item) {
+  const { quantities, corrections, wordings, lockedOn, factVersion } = item.trust;
+  const numberCards = quantities.map(quantity => record(`${quantity.value} ${quantity.unit}`, null,
+    button(t("Edit quantity"), () => editQuantity(item, quantity)),
+    el("dl", "audit-facts", Object.entries(quantityFields).slice(2).map(([key, label]) =>
+      el("div", "", el("dt", "", t(label)), el("dd", "", quantity[key]))))));
+  const correctionCards = [...corrections].reverse().map(entry => record(entry.reason,
+    el("span", "metadata", `${dateLabel(entry.on)} · r${entry.version}`), null,
+    el("dl", "audit-facts", Object.keys(entry.before).filter(key => !equalJSON(entry.before[key], entry.after[key])).map(key => {
+      const labels = { title: "Evidence title", claim: "Candidate claim", source: "Source", language: "Source language",
+        skills: "Skills", quantities: "Quantities" };
+      const display = value => typeof value === "string" ? value : JSON.stringify(value, null, 2);
+      return el("div", "", el("dt", "", t(labels[key])), el("dd", "", el("del", "", display(entry.before[key])),
+        el("ins", "", display(entry.after[key]))));
+    }))));
+  const wordingCards = [...wordings].reverse().map(entry => record(entry.text,
+    el("div", "tag-list", tag(languages[entry.language]), tag(t(entry.decision === "approved" ? "Approved" : "Rejected"),
+      entry.decision === "approved" ? "direct" : "gap"), tag(`r${entry.version}`)), null,
+    el("p", "", entry.reason), el("p", "metadata", dateLabel(entry.on))));
+  const details = el("details", "trust-details", el("summary", "", t("Facts, wording and disclosure")),
+    el("p", "metadata", `${t("Evidence revision")} r${factVersion}${lockedOn ? " · " + dateLabel(lockedOn) : ""}`),
+    el("div", "panel-toolbar",
+      !lockedOn && item.review === "verified" ? button(t("Lock verified facts"), () => lockEvidence(item)) : null,
+      button(t("Change disclosure"), () => editDisclosure(item)),
+      button(t("Record wording decision"), () => editWording(item))),
+    el("div", "record-actions", el("strong", "", t("Quantities")), button(t("Add quantity"), () => editQuantity(item))),
+    list(numberCards, t("No structured quantities yet.")),
+    el("p", "", el("strong", "", t("Correction history"))), list(correctionCards, t("No corrections recorded.")),
+    el("p", "", el("strong", "", t("Wording decisions"))), list(wordingCards, t("No wording decisions recorded.")));
+  details.dataset.evidence = item.id;
+  details.open = view.querySelector(`details[data-evidence="${item.id}"]`)?.open ?? false;
+  return details;
+}
+
+function lockEvidence(item) {
+  openEditor(t("Lock verified facts"), t("Factual changes will require a correction reason. The workspace keeps the earlier and revised values."), [
+    check("confirmed", t("Confirm the current evidence facts")),
+  ], (draft, values) => {
+    if (!values.confirmed) throw new Error(t("Confirm the current evidence facts"));
+    draft.evidence.find(entry => entry.id === item.id).trust.lockedOn = today();
+  });
+}
+
+function editDisclosure(item) {
+  openEditor(t("Change disclosure"), t("Only mark wording suitable for its intended audience. Review the shareable copy before sending it."), [
+    field("disclosure", t("Evidence disclosure"), item.trust.disclosure, { choices: disclosures }),
+  ], (draft, values) => { draft.evidence.find(entry => entry.id === item.id).trust.disclosure = values.disclosure; });
+}
+
+function editWording(item) {
+  openEditor(t("Record wording decision"), t("Approve only wording you have checked against this evidence revision. Rejected wording remains in the decision history."), [
+    field("language", t("Document language"), model.preferences.documentLanguage, { choices: languages }),
+    field("text", t("Wording to review"), "", { type: "textarea" }),
+    field("decision", t("Wording decision"), "rejected", { choices: { rejected: "Rejected", approved: "Approved" } }),
+    field("reason", t("Decision reason"), "", { type: "textarea" }),
+  ], (draft, values) => {
+    const { trust } = draft.evidence.find(entry => entry.id === item.id);
+    trust.wordings.push({ id: makeId("wording"), version: trust.factVersion, on: today(), ...values });
+  });
+}
+
+function editQuantity(item, quantity) {
+  openEditor(t(quantity ? "Edit quantity" : "Add quantity"), t("Record the exact value and what it counts. Include the value in the approved wording."), [
+    ...Object.entries(quantityFields).map(([key, label]) => field(key, t(label), quantity?.[key], { required: !quantity })),
+    quantity ? check("remove", t("Remove this quantity")) : null,
+    item.trust.lockedOn ? field("correctionReason", t("Correction reason"), "", { required: false }) : null,
+  ].filter(Boolean), (draft, { correctionReason, remove, ...values }) => {
+    const next = draft.evidence.find(entry => entry.id === item.id);
+    if (remove) next.trust.quantities = next.trust.quantities.filter(entry => entry.id !== quantity.id);
+    else upsert(next.trust.quantities, { id: quantity?.id ?? makeId("number"), ...values });
+    recordCorrection(item, next, correctionReason);
+  });
+}
+
+function recordCorrection(before, after, reason) {
+  if (before?.trust.lockedOn && !equalJSON(evidenceFacts(before), evidenceFacts(after))) {
+    if (!reason) throw new Error(t("Enter a correction reason for the locked facts."));
+    addCorrection(before, after, today(), reason);
+  }
 }
 
 function renderOpportunities() {
@@ -261,12 +350,30 @@ function renderMaterials(op) {
   const kindSelect = el("select");
   kindSelect.name = "materialKind";
   kindSelect.setAttribute("aria-label", t("Material type"));
-  const prev = key => choices?.querySelector(`select[name="${key}"]`)?.value;
+  const prev = key => choices?.querySelector(`[name="${key}"]`)?.value;
   const documentField = field("documentLanguage", t("Document language"),
     prev("documentLanguage") ?? model.preferences.documentLanguage, { choices: languages });
   const marketField = field("market", t("Target market"), prev("market") ?? model.preferences.market, { choices: markets });
   const documentSelect = documentField.querySelector("select");
   const marketSelect = marketField.querySelector("select");
+  const audienceField = field("audience", t("Draft audience"), prev("audience") ?? "internal", { choices: audiences });
+  const audienceSelect = audienceField.querySelector("select");
+  const includeAlternatives = check("useApproved", t("Use latest approved alternatives"),
+    choices?.querySelector('[name="useApproved"]')?.checked);
+  const relevant = new Set([...op.mappings.flatMap(mapping => mapping.evidenceIds),
+    ...op.materials.flatMap(material => material.snapshot.claims.map(claim => claim.evidenceId))]);
+  const omissionFields = model.evidence.filter(item => relevant.has(item.id)).map(item => ({
+    id: item.id, field: field("omit-" + item.id, `${item.title} · ${item.id}`, prev("omit-" + item.id), { required: false }),
+  }));
+  const selections = el("details", "trust-details draft-selections", el("summary", "", t("Wording and deliberate omissions")),
+    includeAlternatives, el("p", "muted", t("Leave the reason blank to keep the evidence. A reason omits the evidence and any requirement that needs it.")),
+    omissionFields.map(entry => entry.field));
+  selections.open = choices?.querySelector(".draft-selections")?.open ?? false;
+  const releaseOptions = () => ({
+    audience: audienceSelect.value, useApproved: includeAlternatives.querySelector("input").checked,
+    omissions: omissionFields.map(entry => ({ evidenceId: entry.id, reason: entry.field.querySelector("input").value.trim() }))
+      .filter(entry => entry.reason),
+  });
   const note = el("p", "muted section-note");
   note.setAttribute("role", "status");
   const updateAvailability = () => {
@@ -274,12 +381,14 @@ function renderMaterials(op) {
     kindSelect.replaceChildren(...Object.keys(materialKinds).map(key =>
       new Option(materialTitle(key, marketSelect.value, language), key)));
     kindSelect.value = kind;
-    const rows = materialRows(model, op, documentSelect.value);
+    const rows = materialRows(model, op, documentSelect.value, releaseOptions());
     const missing = rows.filter(row => row.state === "translation").length;
     generate.disabled = !rows.some(row => row.eligible);
     const missingMessage = missing === 1 ? "{count} requirement needs verified wording in the document language or a source language label."
       : "{count} requirements need verified wording in the document language or a source language label.";
-    note.textContent = missing ? t(missingMessage, { count: missing })
+    const withheld = rows.filter(row => ["disclosure", "omitted", "wording"].includes(row.state)).length;
+    note.textContent = withheld ? t("{count} requirements withheld by disclosure, selection or wording decisions.", { count: withheld })
+      : missing ? t(missingMessage, { count: missing })
       : generate.disabled ? t("Verify at least one mapping and all of its linked evidence before drafting.")
         : t("Each version preserves its evidence and review notes at generation time.");
   };
@@ -287,7 +396,7 @@ function renderMaterials(op) {
     if (saving) return;
     const id = makeId("material");
     const kind = kindSelect.value;
-    const options = { language: documentSelect.value, market: marketSelect.value };
+    const options = { language: documentSelect.value, market: marketSelect.value, ...releaseOptions() };
     generate.disabled = true;
     try {
       await save(draft => {
@@ -303,15 +412,20 @@ function renderMaterials(op) {
   }, "button primary");
   documentSelect.addEventListener("change", updateAvailability);
   marketSelect.addEventListener("change", updateAvailability);
+  audienceSelect.addEventListener("change", updateAvailability);
+  selections.addEventListener("input", updateAvailability);
   updateAvailability();
-  const toolbar = el("div", "panel-toolbar material-toolbar", documentField, marketField, kindSelect, generate);
+  const toolbar = el("div", "material-toolbar", el("div", "panel-toolbar draft-options", documentField, marketField, audienceField, kindSelect, generate), selections);
   toolbar.dataset.opportunity = op.id;
   return el("section", "view-section",
     toolbar, note,
     list([...op.materials].reverse().map(item => record(materialVersionTitle(item),
-      el("div", "tag-list", tag(dateLabel(item.createdOn)), tag(languages[item.snapshot.language ?? "en"]),
+      el("div", "tag-list", tag(dateLabel(item.createdOn)), tag(languages[item.snapshot.language ?? "en"]), tag(t(audiences[item.snapshot.release?.audience ?? "internal"])),
         item.snapshot.market ? tag(t(markets[item.snapshot.market])) : null),
-      button(t("Open version"), () => openMaterial(item)),
+      el("div", "record-actions", button(t("Open version"), () => openMaterial(item)),
+        button(t("Review changes and consistency"), () => openMaterialAudit(op, item)),
+        item.snapshot.release && item.snapshot.release.audience !== "internal"
+          ? button(t("Shareable copy"), () => openShareable(item)) : null),
       el("p", "", t("{claims} evidence links · {review} requirements for internal review", {
         claims: item.snapshot.claims.length, review: item.snapshot.reviewItems.length,
       })))),
@@ -437,12 +551,16 @@ function editEvidence(item) {
       field("skills", t("Skills, separated by commas"), item?.skills.join(", "), { required: false }),
       check("verified", t("I verified the claim against its source"), item?.review === "verified"),
       translationEditor(item, { title: "Translated evidence title", claim: "Translated claim" }),
-    ], (draft, values) => {
-      const { skills, verified, ...evidence } = extractTranslation(values);
-      upsert(draft.evidence, {
+      item?.trust.lockedOn ? field("correctionReason", t("Correction reason"), "", { required: false }) : null,
+    ].filter(Boolean), (draft, values) => {
+      const { skills, verified, correctionReason, ...evidence } = extractTranslation(values);
+      const next = {
         id: item?.id ?? makeId("ev"), ...evidence,
         skills: skills.split(/[,，]/).map(skill => skill.trim()).filter(Boolean), review: verified ? "verified" : "pending",
-      });
+        trust: item ? structuredClone(item.trust) : emptyTrust(),
+      };
+      recordCorrection(item, next, correctionReason);
+      upsert(draft.evidence, next);
     });
 }
 
@@ -519,7 +637,49 @@ function editFeedback(op, entry) {
 function openMaterial(material) {
   openPreview(materialVersionTitle(material), renderMaterial(material),
     `${material.kind}-v${material.version}-${material.snapshot.language ?? "en"}.md`,
-    t("Review the draft and remove internal notes or sensitive source references before sharing it."));
+    t("Internal copy. Includes original sources and review notes."));
+}
+
+const auditLabels = {
+  added: "Added evidence", removed: "Unexpected omission", modified: "Changed claim", "language-variant": "Different document language",
+  "intentional-omission": "Intentional omission", "policy-withheld": "Withheld by a review rule", "unknown-evidence": "Unknown evidence",
+  "unverified-evidence": "Evidence needs verification", "disclosure-block": "Evidence withheld for this audience",
+  "rejected-wording": "Rejected wording", "unapproved-wording": "Unapproved wording. Check scope and contribution.",
+  "stale-evidence": "Evidence revision has changed", "unregistered-number": "Number needs a structured source",
+  "cross-material-review": "Check conflicting versions or quantities across materials",
+};
+
+function openMaterialAudit(op, material) {
+  const picker = byId("compare-baseline");
+  const alternatives = op.materials.filter(item => item.id !== material.id).reverse();
+  picker.replaceChildren(new Option(t("No baseline"), ""), ...alternatives.map(item => new Option(materialVersionTitle(item), item.id)));
+  picker.value = alternatives.find(item => item.kind === material.kind && item.version < material.version)?.id ?? "";
+  const format = findings => findings.length ? findings.flatMap(entry => [
+    `- ${t(auditLabels[entry.code])} · ${entry.evidenceId}${entry.opportunityId ? ` · ${entry.opportunityId} / ${entry.materialId}` : ""}`,
+    ...(entry.before ? [`  - ${t("Before")}: ${entry.before}`] : []), ...(entry.after ? [`  - ${t("After")}: ${entry.after}`] : []),
+    ...(entry.reason ? [`  - ${t("Decision reason")}: ${entry.reason}`] : []),
+  ]) : [t("No findings.")];
+  const report = () => {
+    const baseline = alternatives.find(item => item.id === picker.value);
+    return [`# ${t("Review changes and consistency")}`, "", `## ${t("Current evidence audit")}`, "",
+      ...format(auditMaterial(model, material)), "", `## ${t("Version comparison")}`, "",
+      ...(baseline ? format(compareMaterials(baseline, material)) : [t("Choose a baseline to compare revisions.")]), "",
+      `## ${t("Cross-material checks")}`, "", ...format(crossMaterialFindings(model, material)), ""].join("\n");
+  };
+  const filename = `${material.id}-audit.md`;
+  openPreview(t("Review changes and consistency"), report(), filename, t("Internal copy. Includes original sources and review notes."));
+  byId("preview-comparison").hidden = false;
+  picker.onchange = () => updatePreviewText(report(), filename);
+}
+
+async function openShareable(material) {
+  try {
+    const latest = validateWorkspace((await request()).data);
+    openPreview(t("Shareable copy"), renderShareableMaterial(latest, material), `${material.kind}-v${material.version}-share.md`,
+      t("Read this copy before sharing. It contains the selected claim wording."));
+  } catch (error) {
+    message(error.message, true);
+  }
 }
 
 function materialVersionTitle(material) {
@@ -529,11 +689,17 @@ function materialVersionTitle(material) {
 function openPreview(title, text, filename, hint) {
   byId("preview-title").textContent = title;
   byId("preview-hint").textContent = hint;
+  byId("preview-comparison").hidden = true;
+  updatePreviewText(text, filename);
+  preview.showModal();
+}
+
+function updatePreviewText(text, filename) {
   byId("material-text").textContent = text;
+  if (downloadUrl) URL.revokeObjectURL(downloadUrl);
   downloadUrl = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
   byId("download-material").href = downloadUrl;
   byId("download-material").download = filename;
-  preview.showModal();
 }
 
 byId("views").addEventListener("click", event => {

@@ -53,6 +53,16 @@
 .settings-list { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; }
 .settings-list dt { color: var(--muted); }
 .settings-list dd { margin: .2rem 0 0; }
+.trust-details { padding: .7rem; margin-top: .65rem; border: 1px solid var(--line); border-radius: 7px; }
+.trust-details summary { cursor: pointer; color: var(--accent); }
+.trust-details .record-list { margin-block: .55rem; }
+.trust-details .field { margin-block: .5rem; }
+.audit-facts { margin-block: .45rem; overflow-wrap: anywhere; }
+.audit-facts dt { color: var(--muted); }
+.audit-facts dd { margin: 0 0 .4rem; }
+.audit-facts :is(del, ins) { display: block; white-space: pre-wrap; }
+#preview-comparison { margin-block: .6rem; }
+.draft-options { align-items: end; }
 .section-note { margin-bottom: .8rem; }
 dialog { background: #191b30; border: 1px solid #60547d; color: var(--ink); border-radius: 14px; width: min(calc(100% - 2rem), 680px); max-height: 90dvh; padding: clamp(1rem, 4vw, 1.55rem); box-shadow: 0 20px 90px #05050bbe; }
 dialog::backdrop { background: #090915b5; }
