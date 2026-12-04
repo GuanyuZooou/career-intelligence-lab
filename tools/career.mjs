@@ -5,9 +5,11 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { coverage, emptyWorkspace, mappingRows, renderMaterial, renderReport, renderShareableMaterial, validateWorkspace } from "../site/core.mjs";
+import { coverage, emptyWorkspace, mappingRows, materialSubmission, renderMaterial, renderReport, renderShareableMaterial, validateWorkspace } from "../site/core.mjs";
 import { auditMaterial, auditProposal, compareMaterials, crossMaterialFindings } from "../site/trust.mjs";
 import { localizeSyntheticCase } from "../site/case-localization.mjs";
+import { seedOperationsExample } from "../site/operations-example.mjs";
+import { planActions } from "../site/operations.mjs";
 import { publicFiles } from "./public-files.mjs";
 import { commitWorkspace, initializeWorkspace, maxWorkspaceBytes, readWorkspace, WorkspaceConflict } from "./workspace-file.mjs";
 
@@ -127,6 +129,9 @@ const help = `Career Intelligence Lab · Node.js 22+
                                          Print an internal Markdown draft or checked shareable copy
   inspect-opportunity --data PATH --opportunity ID
                                          Print the internal research, mapping and decision report
+  plan --data PATH                       Print private open actions and scheduled overlaps as JSON
+  check-protocol --data PATH --opportunity ID --material ID
+                                         Print checks for the exact application copy without exporting it
 `;
 
 try {
@@ -146,12 +151,12 @@ try {
   if (!["en", "zh-CN"].includes(sourceLanguage)) throw new Error("Use --source-language en or zh-CN.");
   const sample = () => localizeSyntheticCase(
     validateWorkspace(JSON.parse(readFileSync(new URL("case.json", homePage), "utf8"))), sourceLanguage);
-  const commands = ["init", "serve", "validate", "revision", "apply", "review-material", "export-material", "inspect-opportunity"];
+  const commands = ["init", "serve", "validate", "revision", "apply", "review-material", "export-material", "inspect-opportunity", "plan", "check-protocol"];
   if (!command || values.help) console.log(help);
   else if (command === "site") serve(port);
   else if (command === "demo") {
     const file = join(mkdtempSync(join(tmpdir(), "career-lab-")), "synthetic.json");
-    initializeWorkspace(file, sample());
+    initializeWorkspace(file, seedOperationsExample(sample(), sourceLanguage));
     serve(port, file);
   } else if (commands.includes(command)) {
     if (!values.data) throw new Error("--data is required.");
@@ -175,19 +180,29 @@ try {
       }, null, 2));
     }
     if (command === "revision") console.log(readWorkspace(path).revision);
+    if (command === "plan") {
+      const rows = planActions(readWorkspace(path).data.opportunities);
+      console.log(JSON.stringify(rows.map(({ op, action, conflicts }) => ({
+        opportunityId: op.id, ...action, overlaps: conflicts.map(row => ({ opportunityId: row.op.id, actionId: row.action.id })),
+      })), null, 2));
+    }
     if (command === "apply") {
       if (!values.from || !/^[a-f0-9]{64}$/.test(values.expect ?? "")) throw new Error("--from and --expect revision are required.");
       const proposal = outsideProject(resolve(values.from), true);
       if (proposal === path) throw new Error("--from must be a separate proposal file.");
       console.log(commitWorkspace(path, readProposal(proposal), values.expect).revision);
     }
-    if (["review-material", "export-material", "inspect-opportunity"].includes(command)) {
+    if (["review-material", "export-material", "inspect-opportunity", "check-protocol"].includes(command)) {
       const { data } = readWorkspace(path);
       const op = data.opportunities.find(item => item.id === values.opportunity);
       if (!op) throw new Error("Choose an existing opportunity ID with --opportunity.");
       const selected = op.materials.find(item => item.id === values.material);
       if (command === "inspect-opportunity") {
         process.stdout.write(renderReport(data, op));
+      } else if (command === "check-protocol") {
+        if (!selected || selected.snapshot.release?.audience !== "application") throw new Error("Choose a saved application material ID.");
+        const { format, check } = materialSubmission(data, selected);
+        console.log(JSON.stringify({ format, check: check ?? null }, null, 2));
       } else if (command === "export-material") {
         if (!selected) throw new Error("Choose an existing material ID with --material.");
         process.stdout.write(values.share ? renderShareableMaterial(data, selected) : renderMaterial(selected));

@@ -178,12 +178,15 @@ test("O6 a fixed assessment needs a check date, rationale and documented source"
   }), /non-empty/);
 });
 
-test("v3 upgrades in memory and the internal CLI report reads v4 without editing the file", t => {
+test("v3 upgrades in memory and the internal CLI report reads v5 without editing the file", t => {
   const data = sample();
   role(data).materials.push(createMaterial(data, role(data), "cv", "m-legacy", day));
   data.schemaVersion = 3;
   delete data.priorities;
-  for (const op of data.opportunities) delete op.decision;
+  for (const op of data.opportunities) {
+    delete op.decision;
+    delete op.operations;
+  }
   const parent = realpathSync(tmpdir());
   const dir = mkdtempSync(join(parent, "career-decision-test-"));
   t.after(() => {
@@ -194,7 +197,7 @@ test("v3 upgrades in memory and the internal CLI report reads v4 without editing
   const path = join(dir, "workspace.json");
   writeFileSync(path, JSON.stringify(data));
   const { data: migrated, revision } = readWorkspace(path);
-  assert.equal(migrated.schemaVersion, 4);
+  assert.equal(migrated.schemaVersion, 5);
   assert.deepEqual(role(migrated).decision, emptyDecision());
   assert.equal(JSON.parse(readFileSync(path)).schemaVersion, 3);
   const next = structuredClone(migrated);
@@ -202,8 +205,8 @@ test("v3 upgrades in memory and the internal CLI report reads v4 without editing
   role(next).decision.hypotheses.push(hypothesis);
   const saved = commitWorkspace(path, next, revision);
   assert.deepEqual(role(saved.data).materials, role(data).materials);
-  assert.equal(JSON.parse(readFileSync(path)).schemaVersion, 4);
-  assert.throws(() => prepareUpdate(saved.data, data), /read the current version 4 workspace/);
+  assert.equal(JSON.parse(readFileSync(path)).schemaVersion, 5);
+  assert.throws(() => prepareUpdate(saved.data, data), /read the current workspace/);
   const entry = fileURLToPath(new URL("../tools/career.mjs", import.meta.url));
   const report = execFileSync(process.execPath, [entry, "inspect-opportunity", "--data", path,
     "--opportunity", role(data).id], { encoding: "utf8" });
@@ -211,6 +214,6 @@ test("v3 upgrades in memory and the internal CLI report reads v4 without editing
   const oldProposal = join(dir, "old-proposal.json");
   writeFileSync(oldProposal, JSON.stringify(data));
   assert.throws(() => execFileSync(process.execPath, [entry, "apply", "--data", path,
-    "--from", oldProposal, "--expect", saved.revision], { encoding: "utf8", stdio: "pipe" }), /read the current version 4 workspace/);
+    "--from", oldProposal, "--expect", saved.revision], { encoding: "utf8", stdio: "pipe" }), /read the current workspace/);
   assert.equal(readWorkspace(path).revision, saved.revision);
 });

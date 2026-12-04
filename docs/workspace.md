@@ -2,19 +2,19 @@
 
 English · [简体中文](zh-CN/workspace.md)
 
-## Version 4
+## Version 5
 
 The [synthetic fixture](../site/case.json) is a runnable example and the [shared engine](../site/core.mjs) validates it. Fields and IDs use English identifiers regardless of content. Dates are ISO calendar days. A locator can be a URL, page, artifact or approved excerpt.
 
 | Record | Fields and meaning |
 | --- | --- |
-| Workspace | `schemaVersion: 4`, fixed `mode` (`private` or `synthetic`), `preferences`, `profile`, `evidence[]`, `opportunities[]`, `priorities[]` |
+| Workspace | `schemaVersion: 5`, fixed `mode` (`private` or `synthetic`), `preferences`, `profile`, `evidence[]`, `opportunities[]`, `priorities[]` |
 | Preferences | `sourceLanguage` (new-record default), `reportLanguage`, `documentLanguage`, `market` |
 | Language codes | `en`, `zh-CN`. Source records also accept `und` for an as-yet unlabelled original |
 | Markets | `uk`, `us`, `cn`. The actual advert takes precedence over the market template |
 | Profile | `name`, `summary` |
 | Evidence | `id`, `title`, `claim`, `source`, `skills[]`, `review`, `language`, `translations`, `trust` |
-| Opportunity | `id`, `title`, `organization`, `kind`, `status`, `summary`, `language`, `requirements[]`, `mappings[]`, `research[]`, `materials[]`, `feedback[]`, `decision` |
+| Opportunity | `id`, `title`, `organization`, `kind`, `status`, `summary`, `language`, `requirements[]`, `mappings[]`, `research[]`, `materials[]`, `feedback[]`, `decision`, `operations` |
 | Requirement | `id`, original `text`, `priority`. Uses the containing JD’s language |
 | Mapping | `requirementId`, `kind`, `evidenceIds[]`, `rationale`, `review`, `confirmation`. A verified mapping requires a confirmation record |
 | Research | `id`, `area`, `assertion`, `source`, `observedOn`, `confidence`, `language`, `translations` |
@@ -54,9 +54,22 @@ node tools/career.mjs export-material --data "/private/career.json" --opportunit
 
 Only link research within the current opportunity. Editing the premise, threshold, source choice or original linked note reopens affected decisions. A newly staged evidence item cannot be verified or enter a verified mapping in the same save. Update the evidence and mapping through the existing review workflow. To read the internal Markdown report without changing the file, use `node tools/career.mjs inspect-opportunity --data "/private/career.json" --opportunity op-thermal`.
 
+### Opportunity operations
+
+| `operations` record | Fields and rules |
+| --- | --- |
+| `history[]` | `id`, `on`, `kind`, `status`, `source`, `note`. Append chronological, dated changes using `recordTransition`. The last event matches the current state. Keep the same opportunity ID on conversion |
+| `actions[]` | `id`, `title`, `status` (`open`, `done`), `priority` (`high`, `normal`, `low`), `dueOn`, `scheduledOn`, `startTime` (local `HH:MM`), `minutes`. Blank dates or start are unknown. Duration uses `null` for unknown. Enter all three time-block fields to check overlaps |
+| `contacts[]` | `id`, `on`, `alias`, `role`, `purpose`, `resolved`, `question`, `source`, optional `followupId` (same opportunity, or empty), `consent`, `consentSource`. Referee consent is `unknown`, `requested`, `granted` or `declined`. Grant or refusal requires a source. Use a consistent alias because the latest dated entry controls consent for that alias |
+| `protocols[]` | One rule per material `kind`. Set `format` (`text`, `markdown`), `maxWords`, `maxChars`, `needsReferee`, `instructions`, `source`. Limits use `null` for unknown. The check applies to the saved application version of that kind |
+| `assets[]` | `id`, `channel`, `title`, private `locator`, `materialId`. Link a saved version from the same opportunity. Public CV, LinkedIn and GitHub entries require public-audience versions. Evidence IDs are read from the linked snapshot |
+| `retrospectives[]` | `id`, `on`, nullable `activeMinutes`, `reworkMinutes`, `reviewedFields`, `repeatedFields`, `openQuestions`, `materialIds[]`, optional `feedbackId` (empty or same opportunity), `observation` and `nextChange`. Zero means observed zero. Evidence reuse counts distinct evidence IDs across the selected versions. Current audit findings are computed when displayed |
+
+`plan --data PATH` lists private open actions and overlaps. `check-protocol --data PATH --opportunity ID --material ID` reports the configured checks without exporting the body. `export-material --share` uses the opportunity format after the current evidence audit and blocks output if an encoded limit or referee check fails. Word/character counting and the manual checks are documented in the [Phase 3 design](research/phase-3.md).
+
 ### Reading old workspaces
 
-The app reads v1–v3 JSON without rewriting on load. V1 originals need a language label. V1 and v2 evidence receives private disclosure, revision 1, no lock and empty histories. V3 retains its trust records. All older versions start with empty decision records and priorities. A normal successful save writes v4. Historical draft snapshots remain unchanged and downloadable as internal copies. Use the current v4 workspace when preparing edits to a file with decisions. Save a private pre-save backup if you need to reopen the file in the prior app.
+The app reads v1–v4 JSON without rewriting on load. V1 originals need a language label. V1 and v2 evidence receives private disclosure, revision 1, no lock and empty histories. V3 retains its trust records. V4 retains its decision records and priorities. V1–v4 start with empty operations. A successful save writes v5. Historical draft snapshots remain unchanged and downloadable as internal copies. Use the current v5 workspace for proposals. Save a private pre-save backup if you need to reopen the file in the prior app.
 
 ## Agent handoff
 

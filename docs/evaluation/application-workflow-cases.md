@@ -14,7 +14,7 @@ This protocol is for prospective runs. The founder field study is one person ove
 | Unresolved decision questions | Count of explicit questions still open at a decision point, with unknown count when no register exists | Capture at role review or retrospective, with question type and reason pending. A lower count can also reflect weaker documentation |
 | Regression detection rate | Known planted regressions detected divided by the number of planted detectable regressions | Use a labelled synthetic checklist for omissions, stale evidence, altered scope and disclosure. Also record false positives on deliberate edits and unaltered drafts. Report syntax and language limits |
 
-## Next-phase acceptance cases
+## Acceptance cases
 
 | Case | Phase | Evaluation |
 | --- | --- | --- |
@@ -27,3 +27,5 @@ This protocol is for prospective runs. The founder field study is one person ove
 | O7 Public and tailored assets reuse one fact | 3 | Keep the canonical ID, channel disclosure and version differences inspectable |
 | O8 Two applications conflict on time | 3 | Expose conflict, deadlines and preparation costs for the user's decision |
 | O9 Retrospective omits historical time or review effort | 3 | Mark unknown and preserve the denominator and recorded decisions |
+
+The [Phase 3 operations cases](../../tests/operations.test.mjs) exercise O1, O4, O5 and O7–O9. Reuse is computed over explicitly selected versions and requires at least two. The retrospective displays the current audit for those versions, which can change after a correction or disclosure decision. It keeps recorded measurements separate from derived counts. Browser scenarios use the [Phase 3 walkthrough](../research/phase-3.md).

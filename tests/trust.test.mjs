@@ -183,7 +183,7 @@ test("E6 audience controls omit private evidence and never export internal sourc
   assert.doesNotThrow(() => renderMaterial(publicDraft));
 });
 
-test("E7 prior v2 workspace and material text survive the first revision-matched v4 save", t => {
+test("E7 prior v2 workspace and material text survive the first revision-matched v5 save", t => {
   const v2 = fixture();
   const legacy = material(sample());
   delete legacy.snapshot.release;
@@ -192,11 +192,11 @@ test("E7 prior v2 workspace and material text survive the first revision-matched
   const file = join(temporary(t), "legacy.json");
   writeFileSync(file, JSON.stringify(v2));
   const original = readWorkspace(file);
-  assert.equal(original.data.schemaVersion, 4);
+  assert.equal(original.data.schemaVersion, 5);
   assert.deepEqual(original.data.evidence[0].trust, emptyTrust());
   assert.equal(JSON.parse(readFileSync(file)).schemaVersion, 2);
   const saved = commitWorkspace(file, original.data, original.revision);
-  assert.equal(JSON.parse(readFileSync(file)).schemaVersion, 4);
+  assert.equal(JSON.parse(readFileSync(file)).schemaVersion, 5);
   assert.deepEqual(role(saved.data).materials[0], legacy);
   assert.equal(renderMaterial(role(saved.data).materials[0]), renderMaterial(legacy));
   assert.throws(() => renderShareableMaterial(saved.data, legacy), /before sharing/);

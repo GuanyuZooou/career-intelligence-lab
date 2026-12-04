@@ -1,6 +1,6 @@
 import {
-  coverage, createMaterial, feedbackChannels, mappingRows, matchLabels, materialKinds, materialRows, materialTitle,
-  newOpportunity, renderMaterial, renderReport, renderShareableMaterial, researchAreas, researchConfidence, statuses, validateWorkspace,
+  coverage, createMaterial, feedbackChannels, mappingRows, matchLabels, materialKinds, materialRows, materialSubmission, materialTitle,
+  newOpportunity, renderMaterial, renderReport, researchAreas, researchConfidence, statuses, validateWorkspace,
 } from "../core.mjs";
 import { language, t } from "../i18n.mjs";
 import { languages, markets, sourceLanguages } from "../locale.mjs";
@@ -8,13 +8,15 @@ import { addCorrection, auditMaterial, audiences, compareMaterials, crossMateria
 import { equalJSON } from "../validation.mjs";
 import { candidateFitRows, candidateFitSummary, fitOutcomes, hypothesisConfidence, hypothesisConclusions, hypothesisState,
   interviewOpeners, interviewQuestions, nextInterviewQuestion, priorityLevels, stageInterviewEvidence } from "../decisions.mjs";
+import { actionPriorities, actionStates, assetChannels, consentStates, contactRoles, planActions, recordTransition,
+  retrospectiveReuse, submissionFormats } from "../operations.mjs";
 
 const byId = id => document.getElementById(id);
 const view = byId("view");
 const editor = byId("editor");
 const editorForm = byId("editor-form");
 const preview = byId("preview");
-const tabs = { research: "Research", mapping: "JD–Evidence Mapping", fit: "Candidate fit", materials: "Materials", feedback: "Feedback" };
+const tabs = { plan: "Plan", research: "Research", mapping: "JD–Evidence Mapping", fit: "Candidate fit", materials: "Materials", feedback: "Feedback" };
 const priorities = { essential: "Essential", desirable: "Desirable", unspecified: "Unspecified" };
 const opportunityKinds = { advertised: "Advertised role", lead: "Inferred lead" };
 const api = "/api/workspace";
@@ -26,7 +28,7 @@ let model;
 let revision;
 let currentView = "pipeline";
 let activeOpportunity;
-let activeTab = "research";
+let activeTab = "plan";
 let submitEdit;
 let downloadUrl;
 let saving = false;
@@ -160,12 +162,22 @@ function renderPipeline() {
     progress.setAttribute("aria-label", t(group.length === 1 ? "{count} opportunity in {stage}" : "{count} opportunities in {stage}",
       { count: group.length, stage: t(label) }));
     return el("section", "column", el("h3", "", t(label), tag(String(group.length))), progress,
-      group.map(op => button(op.title, () => show("opportunities", op.id, "research"), "text-button")));
+      group.map(op => button(op.title, () => show("opportunities", op.id, "plan"), "text-button")));
   });
+  const agenda = planActions(model.opportunities);
+  const conflicts = agenda.filter(row => row.conflicts.length).length;
   return [
-    sectionHeader(t("Application pipeline"), t("Track your current stage across advertised roles and inferred leads."),
+    sectionHeader(t("Application pipeline"), t("See what needs your attention across all opportunities."),
       button(t("Add opportunity"), () => editOpportunity(), "button primary")),
-    el("div", "board", columns),
+    el("section", "agenda", panelTitle(t("Next actions"), null,
+      model.opportunities.length ? button(t("Add action"), () => editAction()) : null),
+    el("div", "agenda-summary", tag(t("{count} open", { count: agenda.length })),
+      conflicts ? tag(t("{count} actions overlap", { count: conflicts }), "gap") : null),
+    list(agenda.slice(0, 5).map(row => actionCard(row.op, row.action, row.conflicts, true)),
+      t("No open actions. Schedule one from an opportunity or add it here.")),
+    agenda.length > 5 ? el("details", "trust-details", el("summary", "", t("Show {count} more actions", { count: agenda.length - 5 })),
+      list(agenda.slice(5).map(row => actionCard(row.op, row.action, row.conflicts, true)))) : null),
+    el("section", "view-section", el("h2", "stage-heading", t("Opportunity stages")), el("div", "board", columns)),
     el("section", "view-section", el("h2", "", t("Candidate profile")),
       el("div", "record-list", record(model.profile.name || t("Your profile"), null,
         button(t("Edit profile"), editProfile), el("p", "", model.profile.summary || t("Add your focus and career direction."))))),
@@ -285,22 +297,111 @@ function renderOpportunities() {
   picker.id = "opportunity";
   for (const item of model.opportunities) picker.add(new Option(`${item.title} · ${item.organization}`, item.id));
   picker.value = opportunity.id;
-  picker.addEventListener("change", () => show("opportunities", picker.value, "research"));
+  picker.addEventListener("change", () => show("opportunities", picker.value, "plan"));
   const label = el("label", "", t("Select opportunity"));
   label.htmlFor = picker.id;
   const navigation = el("nav", "tabs", Object.entries(tabs).map(([name, text]) => {
-    const node = button(t(text), () => show("opportunities", opportunity.id, name), "");
+    const node = button(t(text), () => {
+      show("opportunities", opportunity.id, name);
+      view.querySelector(`[data-opportunity-tab="${name}"]`)?.focus({ preventScroll: true });
+    }, "");
+    node.dataset.opportunityTab = name;
     node.setAttribute("aria-pressed", String(name === activeTab));
     return node;
   }));
   navigation.setAttribute("aria-label", t("Opportunity sections"));
-  const panels = { research: renderResearch, mapping: renderMapping, fit: renderFit, materials: renderMaterials, feedback: renderFeedback };
+  const panels = { plan: renderPlan, research: renderResearch, mapping: renderMapping, fit: renderFit, materials: renderMaterials, feedback: renderFeedback };
   return [heading, el("div", "op-picker", label, picker), record(opportunity.title,
     el("div", "tag-list", tag(t(statuses[opportunity.status]), "latent"), tag(t(opportunityKinds[opportunity.kind])),
       tag(t(sourceLanguages[opportunity.language]))),
-    button(t("Edit opportunity"), () => editOpportunity(opportunity)),
+    el("div", "record-actions", button(t("Update stage"), () => editTransition(opportunity)),
+      button(t("Edit opportunity"), () => editOpportunity(opportunity))),
     el("p", "", el("strong", "", opportunity.organization)),
     opportunity.summary ? el("p", "", opportunity.summary) : null), navigation, panels[activeTab](opportunity)];
+}
+
+function panelTitle(title, description, action) {
+  return el("div", "panel-toolbar", el("div", "", el("h2", "", title), description && el("p", "muted", description)), action);
+}
+
+function actionCard(op, item, conflicts, crossOpportunity = false) {
+  return record(item.title, el("div", "tag-list", tag(t(actionPriorities[item.priority])),
+    item.status === "done" ? tag(t(actionStates.done), "direct") : null),
+  button(t("Edit action"), () => editAction(op, item)),
+  crossOpportunity ? button(op.title, () => show("opportunities", op.id, "plan"), "text-button") : null,
+  el("div", "action-facts", labelled(t("Deadline"), item.dueOn && dateLabel(item.dueOn)),
+    labelled(t("Scheduled block"), item.scheduledOn && [dateLabel(item.scheduledOn), item.startTime].filter(Boolean).join(" · ")),
+    labelled(t("Estimated effort"), item.minutes === null ? t("Unknown") : t("{count} min", { count: item.minutes }))),
+  conflicts.length ? el("p", "schedule-conflict", t("Overlaps with {actions}", {
+    actions: conflicts.map(({ op, action }) => `${action.title} (${op.title})`).join(" · "),
+  })) : null);
+}
+
+function renderPlan(op) {
+  const timeline = [...op.operations.history].reverse().map(entry => el("li", "",
+    el("strong", "", `${t(opportunityKinds[entry.kind])} · ${t(statuses[entry.status])}`),
+    el("span", "muted", `${dateLabel(entry.on)} · ${entry.source}`), entry.note && el("span", "muted", entry.note)));
+  const agenda = planActions(model.opportunities).filter(row => row.op.id === op.id);
+  const completed = op.operations.actions.filter(item => item.status === "done");
+  const contacts = [...op.operations.contacts].sort((a, b) => b.on.localeCompare(a.on));
+  return el("section", "view-section operations-grid",
+    el("section", "operations-panel", panelTitle(t("Next actions"), null, button(t("Add action"), () => editAction(op))),
+      list(agenda.map(row => actionCard(op, row.action, row.conflicts)), t("No open actions.")),
+      completed.length ? el("details", "trust-details", el("summary", "", t("Completed actions")), completed.map(item => actionCard(op, item, []))) : null),
+    el("section", "operations-panel", panelTitle(t("Opportunity history")),
+      timeline.length ? el("ol", "operation-timeline", timeline) : el("p", "muted", t("Earlier stages are unknown. Record a dated update to start the history."))),
+    el("section", "operations-panel operations-wide", panelTitle(t("Communications and referees"), null,
+      button(t("Add communication"), () => editContact(op))),
+    list(contacts.map(item => record(item.alias, el("div", "tag-list", tag(t(contactRoles[item.role])), tag(dateLabel(item.on)),
+      item.role === "referee" ? tag(t(consentStates[item.consent])) : null), button(t("Edit communication"), () => editContact(op, item)),
+    labelled(t("Purpose"), item.purpose), labelled(t("Resolved questions"), item.resolved), labelled(t("Open question"), item.question),
+    labelled(t("Source"), item.source), labelled(t("Consent source"), item.consentSource),
+    labelled(t("Follow-up action"), op.operations.actions.find(action => action.id === item.followupId)?.title))),
+    t("No communication records yet."))));
+}
+
+const optionalInteger = value => value === "" ? null : Number(value);
+
+function editTransition(op) {
+  openEditor(t("Update stage"), t("Record the source of this change. Keep the same opportunity when a lead becomes an advert."), [
+    field("kind", t("Signal type"), op.kind, { choices: opportunityKinds }),
+    field("status", t("Application stage"), op.status, { choices: statuses }),
+    field("on", t("Date"), today(), { type: "date" }), field("source", t("Source")),
+    field("note", t("Outcome or context"), "", { required: false, type: "textarea" }),
+  ], (draft, values) => recordTransition(findOpportunity(draft, op.id), { ...values, id: makeId("stage") }));
+}
+
+function editAction(op, item) {
+  const opportunities = Object.fromEntries(model.opportunities.map(entry => [entry.id, entry.title]));
+  openEditor(t(item ? "Edit action" : "Add action"), t("Enter a start and effort to check for overlaps. Times use your local planning calendar."), [
+    ...(!op ? [field("opportunity", t("Opportunity"), "", { choices: opportunities, literal: true })] : []),
+    field("title", t("Action"), item?.title), field("priority", t("Action priority"), item?.priority ?? "normal", { choices: actionPriorities }),
+    field("status", t("Status"), item?.status ?? "open", { choices: actionStates }),
+    field("dueOn", t("Deadline"), item?.dueOn, { type: "date", required: false }),
+    field("scheduledOn", t("Scheduled date"), item?.scheduledOn, { type: "date", required: false }),
+    field("startTime", t("Local start time"), item?.startTime, { type: "time", required: false }),
+    field("minutes", t("Estimated effort in minutes"), item?.minutes ?? "", { type: "number", required: false }),
+  ], (draft, { opportunity, minutes, ...values }) => upsert(findOpportunity(draft, op?.id ?? opportunity).operations.actions,
+    { ...values, minutes: optionalInteger(minutes), id: item?.id ?? makeId("action") }));
+}
+
+function editContact(op, item) {
+  const followups = Object.fromEntries([["", t("No linked action")], ...op.operations.actions.map(action => [action.id, action.title])]);
+  const role = field("role", t("Contact role"), item?.role, { choices: contactRoles });
+  const consent = field("consent", t("Referee consent"), item?.consent, { choices: consentStates });
+  const consentSource = field("consentSource", t("Consent source"), item?.consentSource, { required: false });
+  const toggle = () => { consent.hidden = consentSource.hidden = role.querySelector("select").value !== "referee"; };
+  role.addEventListener("change", toggle);
+  toggle();
+  openEditor(t(item ? "Edit communication" : "Add communication"), t("Use an alias and a private source locator. This record stays in the local workspace."), [
+    field("alias", t("Contact alias"), item?.alias), role, field("on", t("Date"), item?.on ?? today(), { type: "date" }),
+    field("purpose", t("Purpose"), item?.purpose), field("resolved", t("Resolved questions"), item?.resolved, { required: false }),
+    field("question", t("Open question"), item?.question, { required: false }), field("source", t("Source"), item?.source, { required: false }),
+    field("followupId", t("Follow-up action"), item?.followupId, { required: false, choices: followups, literal: true }), consent, consentSource,
+  ], (draft, values) => {
+    if (values.role !== "referee") Object.assign(values, { consent: "unknown", consentSource: "" });
+    upsert(findOpportunity(draft, op.id).operations.contacts, { ...values, id: item?.id ?? makeId("contact") });
+  });
 }
 
 function renderResearch(op) {
@@ -590,11 +691,82 @@ function renderMaterials(op) {
       el("div", "record-actions", button(t("Open version"), () => openMaterial(item)),
         button(t("Review changes and consistency"), () => openMaterialAudit(op, item)),
         item.snapshot.release && item.snapshot.release.audience !== "internal"
-          ? button(t("Shareable copy"), () => openShareable(item)) : null),
+          ? button(t("Shareable copy"), () => openShareable(item)) : null,
+        item.snapshot.release?.audience === "application" && op.operations.protocols.some(rule => rule.kind === item.kind)
+          ? button(t("Check application rules"), () => showProtocol(item)) : null),
       el("p", "", t("{claims} evidence links · {review} requirements for internal review", {
         claims: item.snapshot.claims.length, review: item.snapshot.reviewItems.length,
       })))),
-    t("No saved material versions.")));
+    t("No saved material versions.")), renderProtocols(op), renderAssets(op));
+}
+
+function renderProtocols(op) {
+  const available = Object.keys(materialKinds).filter(kind => !op.operations.protocols.some(rule => rule.kind === kind));
+  return el("section", "view-section operations-panel",
+    panelTitle(t("Application rules"), t("Employer or opportunity rules take precedence for the selected document type."),
+      available.length ? button(t("Add application rule"), () => editProtocol(op, undefined, available)) : null),
+    list(op.operations.protocols.map(rule => record(t(materialKinds[rule.kind]), tag(t(submissionFormats[rule.format])),
+      button(t("Edit application rule"), () => editProtocol(op, rule, [rule.kind])),
+      labelled(t("Word limit"), rule.maxWords ?? t("Unknown")), labelled(t("Character limit"), rule.maxChars ?? t("Unknown")),
+      labelled(t("Requires referee consent"), rule.needsReferee ? t("Yes") : null),
+      labelled(t("Instructions to review"), rule.instructions), labelled(t("Source"), rule.source))), t("No opportunity-specific rules.")));
+}
+
+function editProtocol(op, rule, available) {
+  const kinds = Object.fromEntries(available.map(kind => [kind, materialKinds[kind]]));
+  openEditor(t(rule ? "Edit application rule" : "Add application rule"), t("Record the employer’s instructions. Blank limits remain unknown."), [
+    field("kind", t("Material type"), rule?.kind, { choices: kinds }),
+    field("format", t("Submission format"), rule?.format, { choices: submissionFormats }),
+    field("maxWords", t("Word limit"), rule?.maxWords ?? "", { required: false, type: "number" }),
+    field("maxChars", t("Character limit"), rule?.maxChars ?? "", { required: false, type: "number" }),
+    check("needsReferee", t("Requires referee consent"), rule?.needsReferee),
+    field("instructions", t("Instructions to review"), rule?.instructions, { required: false, type: "textarea" }),
+    field("source", t("Source"), rule?.source),
+  ], (draft, { maxWords, maxChars, needsReferee, ...values }) => upsert(findOpportunity(draft, op.id).operations.protocols,
+    { ...values, maxWords: optionalInteger(maxWords), maxChars: optionalInteger(maxChars), needsReferee: needsReferee === "yes" }, "kind"));
+}
+
+async function showProtocol(material) {
+  try {
+    const latest = validateWorkspace((await request()).data);
+    const { check, format } = materialSubmission(latest, material);
+    if (!check) return message("No opportunity-specific rules.");
+    const outcomes = [t("{words} words · {characters} characters", check), t(submissionFormats[format]),
+      check.wordsExceeded ? t("Over the word limit.") : null,
+      check.charactersExceeded ? t("Over the character limit.") : null,
+      check.refereePending ? t("Referee consent is still unresolved.") : null,
+      check.ready ? t("The recorded limits and consent checks pass. Review the employer’s instructions before submitting.") : null];
+    openPreview(t("Check application rules"), outcomes.filter(Boolean).join("\n"), undefined,
+      t("Counts are taken from the exact shareable copy."));
+  } catch (error) { message(error.message, true); }
+}
+
+function renderAssets(op) {
+  return el("section", "view-section operations-panel",
+    panelTitle(t("Career assets"), t("Track which saved version you used for each channel."),
+      op.materials.length ? button(t("Track asset"), () => editAsset(op)) : null),
+    list(op.operations.assets.map(item => {
+      const material = op.materials.find(version => version.id === item.materialId);
+      const ids = [...new Set(material.snapshot.claims.map(claim => claim.evidenceId))];
+      const latest = op.materials.filter(version => version.kind === material.kind &&
+        version.snapshot.release?.audience === material.snapshot.release?.audience).at(-1);
+      return record(item.title, el("div", "tag-list", tag(t(assetChannels[item.channel])),
+        tag(t(audiences[material.snapshot.release?.audience ?? "internal"])), latest.id !== material.id ? tag(t("Newer version available"), "latent") : null),
+      el("div", "record-actions", button(t("Edit asset"), () => editAsset(op, item)),
+        button(t("Review changes and consistency"), () => openMaterialAudit(op, material))),
+      labelled(t("Saved version"), materialVersionTitle(material)), labelled(t("Evidence IDs"), ids.join(" · ")),
+      labelled(t("Private locator"), item.locator));
+    }), t("Save a material version to start tracking assets.")));
+}
+
+function editAsset(op, item) {
+  const versions = Object.fromEntries([...op.materials].reverse().map(material => [material.id,
+    `${materialVersionTitle(material)} · ${t(audiences[material.snapshot.release?.audience ?? "internal"])}`]));
+  openEditor(t(item ? "Edit asset" : "Track asset"), t("A channel record references a version and its canonical evidence IDs."), [
+    field("channel", t("Channel"), item?.channel, { choices: assetChannels }), field("title", t("Asset title"), item?.title),
+    field("materialId", t("Saved version"), item?.materialId, { choices: versions, literal: true }),
+    field("locator", t("Private locator"), item?.locator, { required: false }),
+  ], (draft, values) => upsert(findOpportunity(draft, op.id).operations.assets, { ...values, id: item?.id ?? makeId("asset") }));
 }
 
 function renderFeedback(op) {
@@ -605,14 +777,51 @@ function renderFeedback(op) {
       el("div", "tag-list", tag(t(feedbackChannels[entry.channel])), tag(dateLabel(entry.date))),
       button(t("Edit feedback"), () => editFeedback(op, entry)),
       entry.nextStep ? el("p", "", el("strong", "", t("Next step") + " · "), entry.nextStep) : null)),
-    t("No feedback logged for this opportunity.")));
+    t("No feedback logged for this opportunity.")),
+    el("section", "view-section operations-panel", panelTitle(t("Application retrospective"),
+      t("Record observations for the next application. Leave unmeasured values blank."),
+      button(t("Add retrospective"), () => editRetrospective(op))),
+    list([...op.operations.retrospectives].reverse().map(entry => {
+      const reuse = retrospectiveReuse(op, entry);
+      const versions = op.materials.filter(material => entry.materialIds.includes(material.id));
+      const flagged = versions.filter(material => auditMaterial(model, material).length).length;
+      return record(t("Retrospective"), tag(dateLabel(entry.on)), button(t("Edit retrospective"), () => editRetrospective(op, entry)),
+        labelled(t("Observation"), entry.observation), labelled(t("Next change"), entry.nextChange),
+        labelled(t("Active minutes"), String(entry.activeMinutes ?? t("Unknown"))),
+        labelled(t("Rework minutes"), String(entry.reworkMinutes ?? t("Unknown"))),
+        labelled(t("Repeated correction fields"), `${entry.repeatedFields ?? t("Unknown")} / ${entry.reviewedFields ?? t("Unknown")}`),
+        labelled(t("Open decision questions"), String(entry.openQuestions ?? t("Unknown"))),
+        labelled(t("Evidence reuse across selected versions"), reuse ? `${reuse.reused} / ${reuse.total}` : t("Unknown")),
+        labelled(t("Versions flagged by current evidence audit"), versions.length ? `${flagged} / ${versions.length}` : t("Unknown")),
+        labelled(t("Related feedback"), op.feedback.find(feedback => feedback.id === entry.feedbackId)?.observation));
+    }), t("No retrospective recorded."))));
 }
 
-function field(name, caption, value = "", { type = "text", required = true, choices } = {}) {
+function editRetrospective(op, item) {
+  const metrics = { activeMinutes: "Active minutes", reworkMinutes: "Rework minutes", reviewedFields: "Reviewed correction fields",
+    repeatedFields: "Repeated correction fields", openQuestions: "Open decision questions" };
+  const feedback = Object.fromEntries([["", t("No linked feedback")], ...op.feedback.map(entry => [entry.id, entry.observation])]);
+  openEditor(t(item ? "Edit retrospective" : "Add retrospective"), t("Record observations for the next application. Leave unmeasured values blank."), [
+    field("on", t("Date"), item?.on ?? today(), { type: "date" }),
+    field("observation", t("Observation"), item?.observation, { type: "textarea" }),
+    field("nextChange", t("Next change"), item?.nextChange, { type: "textarea" }),
+    ...Object.entries(metrics).map(([key, label]) => field(key, t(label), item?.[key] ?? "", { type: "number", required: false })),
+    field("feedbackId", t("Related feedback"), item?.feedbackId, { choices: feedback, literal: true, required: false }),
+    op.materials.length ? el("fieldset", "version-cohort", el("legend", "", t("Versions in this review")),
+      op.materials.map(material => check("materialIds", materialVersionTitle(material), item?.materialIds.includes(material.id), material.id))) : null,
+  ].filter(Boolean), (draft, values, form) => {
+    const { materialIds, ...fields } = values;
+    for (const key of Object.keys(metrics)) fields[key] = optionalInteger(fields[key]);
+    upsert(findOpportunity(draft, op.id).operations.retrospectives,
+      { ...fields, materialIds: form.getAll("materialIds"), id: item?.id ?? makeId("retro") });
+  });
+}
+
+function field(name, caption, value = "", { type = "text", required = true, choices, literal = false } = {}) {
   let input;
   if (choices) {
     input = el("select");
-    for (const [key, label] of Object.entries(choices)) input.add(new Option(t(label), key));
+    for (const [key, label] of Object.entries(choices)) input.add(new Option(literal ? label : t(label), key));
   } else if (type === "textarea") input = el("textarea");
   else {
     input = el("input");
@@ -733,16 +942,19 @@ function editOpportunity(op) {
   const id = op?.id ?? makeId("op");
   openEditor(op ? t("Edit opportunity") : t("Add opportunity"),
     t("An inferred lead records a possible need and keeps vacancy status unconfirmed."), [
-      field("title", t("Role or opportunity"), op?.title), field("organization", "Organization", op?.organization),
-      field("kind", t("Signal type"), op?.kind, { choices: opportunityKinds }),
-      field("status", t("Application stage"), op?.status, { choices: statuses }),
+      field("title", t("Role or opportunity"), op?.title), field("organization", t("Organization"), op?.organization),
+      ...(!op ? [field("kind", t("Signal type"), "lead", { choices: opportunityKinds }),
+        field("status", t("Application stage"), "discovered", { choices: statuses }),
+        field("on", t("Date"), today(), { type: "date" }), field("source", t("Source"))] : []),
       field("language", t("JD or lead language"), op?.language ?? model.preferences.sourceLanguage, { choices: sourceLanguages }),
       field("summary", t("JD excerpt or context"), op?.summary, { type: "textarea", required: false }),
-    ], (draft, values) => {
-      upsert(draft.opportunities, op ? { ...findOpportunity(draft, id), ...values } : newOpportunity(id, values));
+    ], (draft, { on, source, ...values }) => {
+      const opportunity = op ? { ...findOpportunity(draft, id), ...values } : newOpportunity(id, values);
+      if (!op) recordTransition(opportunity, { id: makeId("stage"), on, source, kind: values.kind, status: values.status, note: "" });
+      upsert(draft.opportunities, opportunity);
       currentView = "opportunities";
       activeOpportunity = id;
-      if (!op) activeTab = "research";
+      if (!op) activeTab = "plan";
     });
 }
 
@@ -842,7 +1054,9 @@ function openMaterialAudit(op, material) {
 async function openShareable(material) {
   try {
     const latest = validateWorkspace((await request()).data);
-    openPreview(t("Shareable copy"), renderShareableMaterial(latest, material), `${material.kind}-v${material.version}-share.md`,
+    const { text, format, check } = materialSubmission(latest, material);
+    if (check && !check.ready) return message("resolve application protocol checks before sharing", true);
+    openPreview(t("Shareable copy"), text, `${material.kind}-v${material.version}-share.${format === "text" ? "txt" : "md"}`,
       t("Read this copy before sharing. It contains the selected claim wording."));
   } catch (error) {
     message(error.message, true);
@@ -864,9 +1078,14 @@ function openPreview(title, text, filename, hint) {
 function updatePreviewText(text, filename) {
   byId("material-text").textContent = text;
   if (downloadUrl) URL.revokeObjectURL(downloadUrl);
-  downloadUrl = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
-  byId("download-material").href = downloadUrl;
-  byId("download-material").download = filename;
+  const download = byId("download-material");
+  download.hidden = !filename;
+  if (!filename) return;
+  const plain = filename.endsWith(".txt");
+  downloadUrl = URL.createObjectURL(new Blob([text], { type: `text/${plain ? "plain" : "markdown"};charset=utf-8` }));
+  download.href = downloadUrl;
+  download.download = filename;
+  download.textContent = t(plain ? "Download plain text" : "Download Markdown");
 }
 
 byId("views").addEventListener("click", event => {

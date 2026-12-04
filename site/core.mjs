@@ -1,5 +1,7 @@
 import { languages, markets, sourceLanguages, translate } from "./locale.mjs";
 import { emptyDecision, prepareDecisions, renderDecisionSections, validateDecision, validateInterviewStaging, validatePriorities } from "./decisions.mjs";
+import { checkProtocol, currentProtocol, emptyOperations, hasOperations, preserveHistory, renderOperationsSummary,
+  validateOperations } from "./operations.mjs";
 import { assert, choice, date, equalJSON, id, items, record, string } from "./validation.mjs";
 import { approvedAlternative, auditMaterial, defaultRelease, emptyTrust, evidenceFacts, mayDisclose, prepareEvidence,
   validateRelease, validateTrust, wordingDecision } from "./trust.mjs";
@@ -32,13 +34,14 @@ export const defaultPreferences = {
 };
 
 export function emptyWorkspace(mode = "private") {
-  return { schemaVersion: 4, mode, preferences: { ...defaultPreferences },
+  return { schemaVersion: 5, mode, preferences: { ...defaultPreferences },
     profile: { name: "", summary: "" }, evidence: [], opportunities: [], priorities: [] };
 }
 
 export function newOpportunity(id, fields) {
   return {
     id, language: "en", ...fields, requirements: [], mappings: [], research: [], materials: [], feedback: [], decision: emptyDecision(),
+    operations: emptyOperations(),
   };
 }
 
@@ -67,8 +70,18 @@ export function validateWorkspace(data, { proposal = false } = {}) {
     }
     return validateWorkspace(upgraded, { proposal });
   }
+  if (data?.schemaVersion === 4) {
+    const upgraded = structuredClone(data);
+    upgraded.schemaVersion = 5;
+    assert(Array.isArray(upgraded.opportunities), "opportunities", "expected an array");
+    for (const op of upgraded.opportunities) {
+      assert(op && !Object.hasOwn(op, "operations"), "opportunities", "expected version 4 opportunity");
+      op.operations = emptyOperations();
+    }
+    return validateWorkspace(upgraded, { proposal });
+  }
   record(data, ["schemaVersion", "mode", "preferences", "profile", "evidence", "opportunities", "priorities"], "workspace");
-  assert(data.schemaVersion === 4, "schemaVersion", "unsupported version");
+  assert(data.schemaVersion === 5, "schemaVersion", "unsupported version");
   choice(data.mode, ["private", "synthetic"], "mode");
   record(data.preferences, Object.keys(defaultPreferences), "preferences");
   choice(data.preferences.sourceLanguage, Object.keys(sourceLanguages), "preferences.sourceLanguage");
@@ -98,6 +111,7 @@ export function validateWorkspace(data, { proposal = false } = {}) {
   items(data.opportunities, "id", "opportunities", (op, ctx) => {
     validateOpportunity(op, evidence, ctx);
     validateDecision(op, data.priorities, evidence, ctx + ".decision", proposal);
+    validateOperations(op, Object.keys(statuses), Object.keys(materialKinds), ctx + ".operations");
   });
   return data;
 }
@@ -132,7 +146,7 @@ function validateTranslations(entry, textFields, ctx) {
 
 function validateOpportunity(op, evidence, ctx) {
   record(op, ["id", "title", "organization", "kind", "status", "summary", "requirements",
-    "mappings", "research", "materials", "feedback", "language", "decision"], ctx);
+    "mappings", "research", "materials", "feedback", "language", "decision", "operations"], ctx);
   id(op.id, ctx);
   string(op.title, ctx + ".title", true, 240);
   string(op.organization, ctx + ".organization", true, 240);
@@ -353,13 +367,31 @@ export function renderMaterial(material) {
 }
 
 export function renderShareableMaterial(workspace, material) {
+  const submission = materialSubmission(workspace, material);
+  assert(!submission.check || submission.check.ready, "materials", "resolve application protocol checks before sharing");
+  return submission.text;
+}
+
+export function materialSubmission(workspace, material) {
   const { release, claims, language, market, role, organization, candidate, mode } = material.snapshot;
   assert(release && release.audience !== "internal", "materials", "create an application or public draft before sharing");
   assert(auditMaterial(workspace, material).length === 0, "materials", "resolve the current evidence audit before sharing");
   const t = message => translate(language, message);
-  const literal = value => value.replace(/[\r\n\t]+/g, " ").replace(/[\\`*_[\]<>!&|#~]/g, char => "\\" + char);
+  const owners = workspace.opportunities.filter(op => op.materials.some(version => version.id === material.id && equalJSON(version, material)));
+  assert(owners.length < 2, "materials", "the saved material belongs to more than one opportunity");
+  const [op] = owners;
+  assert(release.audience !== "application" || op || !workspace.opportunities.some(other =>
+    other.operations.protocols.some(rule => rule.kind === material.kind)),
+  "materials", "save the application draft before checking its opportunity rules");
+  const rule = currentProtocol(op, material);
+  const plain = rule?.format === "text";
+  const format = (level, value) => plain ? value : `${"#".repeat(level)} ${value}`;
+  const literal = value => {
+    const line = value.replace(/[\r\n\t]+/g, " ");
+    return plain ? line : line.replace(/[\\`*_[\]<>!&|#~]/g, char => "\\" + char);
+  };
   const heading = materialTitle(material.kind, market, language);
-  const lines = [`# ${heading}`, ""];
+  const lines = [format(1, heading), ""];
   if (mode === "synthetic") lines.push(t("Synthetic example · Review draft"), "");
   if (release.audience === "application") {
     if (candidate) lines.push(literal(candidate), "");
@@ -368,12 +400,13 @@ export function renderShareableMaterial(workspace, material) {
   const display = material.kind === "cv" || release.audience === "public"
     ? [...new Map(claims.map(claim => [claim.evidenceId, claim])).values()] : claims;
   const marketHeading = marketHeadings[market][material.kind];
-  if (marketHeading) lines.push(`## ${t(marketHeading)}`, "");
+  if (marketHeading) lines.push(format(2, t(marketHeading)), "");
   for (const claim of display) {
-    if (material.kind !== "cv" && release.audience === "application") lines.push(`### ${t("Verified experience")}`, "");
+    if (material.kind !== "cv" && release.audience === "application") lines.push(format(3, t("Verified experience")), "");
     lines.push(`- ${literal(claim.text)}`);
   }
-  return lines.join("\n") + "\n";
+  const text = lines.join("\n") + "\n";
+  return { text, format: plain ? "text" : "markdown", check: rule && checkProtocol(op, rule, text, language) };
 }
 
 const marketHeadings = {
@@ -457,6 +490,7 @@ export function renderReport(workspace, opportunity, language = workspace.prefer
     if (row.mapping) lines.push(`  - ${t("Recorded mapping rationale")}: ${row.mapping.rationale}`);
   }
   lines.push(...renderDecisionSections(workspace, opportunity, language));
+  lines.push(...renderOperationsSummary(opportunity, language));
   return lines.join("\n") + "\n";
 }
 
@@ -466,7 +500,9 @@ export function prepareUpdate(current, next) {
   current = validateWorkspace(current);
   const hasDecisions = current.priorities.length || current.opportunities.some(op =>
     Object.values(op.decision).some(entries => entries.length));
-  assert(!hasDecisions || next?.schemaVersion === 4, "workspace", "read the current version 4 workspace before updating decision records");
+  assert(!hasDecisions || [4, 5].includes(next?.schemaVersion), "workspace", "read the current workspace before updating decision records");
+  assert(!current.opportunities.some(hasOperations) || next?.schemaVersion === 5,
+    "workspace", "read the current version 5 workspace before updating operational records");
   next = validateWorkspace(next, { proposal: true });
   assert(current.mode === next.mode, "workspace", "workspace mode is fixed");
   const previousEvidence = new Map(current.evidence.map(item => [item.id, item]));
@@ -488,6 +524,7 @@ export function prepareUpdate(current, next) {
   }
   for (const op of projected.opportunities) {
     const before = previous.get(op.id);
+    preserveHistory(op, before);
     prepareDecisions(projected, op, current, before);
     const previousResearch = new Map((before?.research ?? []).map(item => [item.id, item]));
     for (const note of op.research) {
@@ -522,8 +559,8 @@ export function prepareUpdate(current, next) {
     }
     previous.delete(op.id);
   }
-  assert([...previous.values()].every(item => !item.materials.length), "workspace",
-    "opportunities with saved material versions must be kept; use Closed status");
+  assert([...previous.values()].every(item => !item.materials.length && !hasOperations(item)), "workspace",
+    "opportunities with saved material versions or operational records must be kept; use Closed status");
   return validateWorkspace(projected);
 }
 

@@ -27,7 +27,7 @@
     <h2 id="quickstart" data-i18n>Try the synthetic workspace</h2>
     <p data-i18n>Open a terminal in the project folder, run the command below and open the printed workspace URL. The synthetic file is created in a new temporary directory each time.</p>
     <pre><code>npm start</code></pre>
-    <p data-i18n>Use Opportunities to investigate a role and inspect its mapping. Verify the fictional latent match, create a material version and compare its evidence ledger with the JD.</p>
+    <p data-i18n>In Pipeline, move one of the two overlapping actions. Open the advertised opportunity to see its dated history. In Materials, prepare a reviewed draft and check the employer’s instructions.</p>
     <h2 id="workspace" data-i18n>Create your private workspace</h2>
     <p data-i18n>Create a folder outside the public repository and outside any cloud-sync location if you want the file kept only on your machine. Replace the example path with an absolute path inside that folder.</p>
     <pre><code>node tools/career.mjs init --data "/your/private/career.json"
@@ -36,7 +36,7 @@ node tools/career.mjs serve --data "/your/private/career.json"</code></pre>
       <li data-i18n>Build your evidence library from concrete claims that link to source excerpts, artifact paths or documents.</li>
       <li data-i18n>Record an advertised role or inferred lead with dated public sources. Copy individual JD requirements into the matching view.</li>
       <li data-i18n>Verify candidate evidence and each mapping. Use Evidence Missing until you can verify a real gap or support the claim.</li>
-      <li data-i18n>Create and download a Markdown draft. Keep its evidence ledger and review notes in your private workspace.</li>
+      <li data-i18n>Set application limits and referee requirements in Materials. Share only the checked Markdown or plain-text copy and keep evidence notes private.</li>
     </ol>
     <h2 id="languages" data-i18n>Set your language and market</h2>
     <p data-i18n>Use the header to switch the interface language. In the workspace, open Settings to choose the source default, report language, document language and target market independently.</p>
@@ -45,11 +45,12 @@ node tools/career.mjs serve --data "/your/private/career.json"</code></pre>
     <p data-i18n>Save the original claim and source before adding translated wording. Check scope, ownership and any numbers against the original before marking the translation verified.</p>
     <p data-i18n>Recruitment conventions depend on the employer. Choose a market template, then follow the actual advert’s instructions.</p>
     <h2 id="skills" data-i18n>Install Agent Skills</h2>
-    <p data-i18n>Open the repository in Codex to discover its skills. For a private workspace, copy the three complete skill folders from .agents/skills/ into the private workspace’s .agents/skills/. Give the agent the authorised data path and a read-only path to the CLI.</p>
+    <p data-i18n>Open the repository in Codex to discover its skills. For a private workspace, copy the complete skill folders from .agents/skills/ into the private workspace’s .agents/skills/. Give the agent the authorised data path and a read-only path to the CLI.</p>
     <ul>
       <li><code>$career-research</code> <span data-i18n>finds public roles and inferred opportunities, and records dated sources.</span></li>
       <li><code>$career-evidence</code> <span data-i18n>inventories experience, maps requirements and prepares verification questions.</span></li>
       <li><code>$career-application</code> <span data-i18n>prepares reviewed drafts in the requested language and market format, and records feedback.</span></li>
+      <li><code>$career-strategy</code> <span data-i18n>plans across opportunities and reviews what to change for the next application.</span></li>
     </ul>
     <p data-i18n>Claude Code uses .claude/skills/ and slash commands. The documented format is compatible. Runtime testing in Claude Code remains pending.</p>
     <p><a href="https://agentskills.io/specification" data-i18n>Agent Skills specification</a> · <a href="https://code.claude.com/docs/en/skills" data-i18n>Claude Code skills</a></p>
