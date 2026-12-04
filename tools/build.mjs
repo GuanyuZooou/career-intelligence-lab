@@ -2,6 +2,7 @@ import { copyFile, lstat, mkdir, readFile, readdir, writeFile } from "node:fs/pr
 import { parseArgs } from "node:util";
 import { validateWorkspace } from "../site/core.mjs";
 import { localizeSyntheticCase } from "../site/case-localization.mjs";
+import { hasOperations } from "../site/operations.mjs";
 import { publicFiles } from "./public-files.mjs";
 
 const { values } = parseArgs({ options: { repo: { type: "string" } } });
@@ -20,6 +21,7 @@ for (const file of publicFiles) {
 }
 const sample = validateWorkspace(JSON.parse(await readFile(new URL("case.json", site), "utf8")));
 if (sample.mode !== "synthetic") throw new Error("Public build requires a synthetic case.");
+if (sample.opportunities.some(hasOperations)) throw new Error("Public case.json must omit workspace operations. Use the dedicated synthetic preview fixture.");
 localizeSyntheticCase(sample, "zh-CN");
 await Promise.all(publicFiles.map(file => copyFile(new URL(file, site), new URL(file, output))));
 await writeFile(new URL("repository.json", output), JSON.stringify({ repo }) + "\n");

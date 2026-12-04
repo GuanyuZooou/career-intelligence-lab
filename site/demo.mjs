@@ -1,6 +1,8 @@
-import { coverage, mappingRows, matchLabels, validateWorkspace } from "./core.mjs";
+import { coverage, mappingRows, matchLabels, statuses, validateWorkspace } from "./core.mjs";
 import { localizeSyntheticCase } from "./case-localization.mjs";
 import { language, t } from "./i18n.mjs";
+import { checkProtocol, planActions } from "./operations.mjs";
+import { exampleActions, exampleProtocol, exampleTimeline } from "./operations-example.mjs";
 
 const repoLinks = document.querySelectorAll("[data-repo-link]");
 fetch(new URL("repository.json", import.meta.url)).then(response => {
@@ -18,6 +20,67 @@ fetch(new URL("repository.json", import.meta.url)).then(response => {
 
 const roleSelect = document.querySelector("#role-select");
 if (roleSelect) setupDemo();
+const scene = document.querySelector("#preview-scene");
+if (scene) setupOperationsPreview(scene);
+
+function setupOperationsPreview(panel) {
+  const buttons = [...document.querySelectorAll("[data-scene]")];
+  let active = "signal";
+  let rescheduled = false;
+  let consent = false;
+  const tag = (label, tone = "neutral") => element("span", { className: `tag ${tone}` }, label);
+  const formatDate = value => new Intl.DateTimeFormat(language, { month: "short", day: "numeric", timeZone: "UTC" })
+    .format(new Date(`${value}T00:00:00Z`));
+  const headline = key => element("h3", {}, t(key));
+  function signal() {
+    return [headline("One opportunity, from lead to preparation."), element("ol", { className: "preview-timeline" }, ...exampleTimeline.map(event =>
+      element("li", {}, element("time", { dateTime: event.on }, formatDate(event.on)),
+        element("div", {}, element("strong", {}, t(event.kind === "lead" ? "Inferred lead" : statuses[event.status])),
+          element("span", {}, t(event.source))), tag(t(event.kind === "lead" ? "Potential opening" : "Advertised role"), event.kind === "lead" ? "latent" : "direct"))))];
+  }
+  function plan() {
+    const roles = ["Thermal modelling role", "Research data role"];
+    const opportunities = exampleActions.map((action, index) => ({ title: roles[index], operations: { actions: [
+      { ...action, startTime: rescheduled && index === 1 ? "15:15" : action.startTime },
+    ] } }));
+    const rows = planActions(opportunities);
+    const overlap = rows.some(row => row.conflicts.length);
+    return [headline("Spot a scheduling conflict."), element("div", { className: "preview-action-list" }, ...rows.map(({ action, op }) =>
+      element("div", {}, element("span", { className: "preview-time" }, action.startTime),
+        element("div", {}, element("strong", {}, t(action.title)), element("small", {}, t(op.title))),
+        element("span", { className: "muted preview-duration" }, t("{count} min", { count: action.minutes }))))),
+    element("div", { className: "preview-outcome" }, tag(t(overlap ? "Time overlap" : "No time overlap"), overlap ? "gap" : "direct"),
+      toggle(rescheduled ? "Restore sample schedule" : "Move the second action", () => { rescheduled = !rescheduled; }))];
+  }
+  function submit() {
+    const text = t("I validated a Python thermal model against independent measurements and documented the assumptions in a reproducible notebook.");
+    const op = { operations: { contacts: consent ? [{ on: "2026-09-11", role: "referee", alias: "Sample referee", consent: "granted" }] : [] } };
+    const report = checkProtocol(op, exampleProtocol, text, language);
+    return [headline("Check the employer’s submission rules."),
+      element("blockquote", { className: "preview-draft" }, text),
+      element("p", { className: "preview-count" }, t("{words} / {maxWords} words · {characters} / {maxChars} characters", { ...exampleProtocol, ...report })),
+      element("div", { className: "preview-outcome" }, tag(t(consent ? "Referee consent recorded" : "Referee consent pending"), consent ? "direct" : "latent"),
+        toggle(consent ? "Reset sample consent" : "Record sample consent", () => { consent = !consent; }))];
+  }
+  function toggle(label, change) {
+    const button = element("button", { type: "button", className: "text-button preview-toggle" }, t(label));
+    button.addEventListener("click", () => { change(); render(); panel.querySelector(".preview-toggle")?.focus(); });
+    return button;
+  }
+  function render() {
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.scene === active));
+    panel.replaceChildren(...({ signal, plan, submit }[active])());
+  }
+  for (const button of buttons) button.addEventListener("click", () => { active = button.dataset.scene; render(); });
+  document.querySelector("#try-operations").addEventListener("click", event => {
+    event.preventDefault();
+    if (location.hash !== "#workspace-preview") history.pushState(history.state, "", "#workspace-preview");
+    panel.closest("section").scrollIntoView();
+    buttons.find(button => button.dataset.scene === active)?.focus({ preventScroll: true });
+  });
+  document.addEventListener("career-language-change", render);
+  render();
+}
 
 async function setupDemo() {
   const list = document.querySelector("#requirement-list");

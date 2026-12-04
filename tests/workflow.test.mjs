@@ -12,6 +12,7 @@ import {
 import { commitWorkspace, initializeWorkspace, readWorkspace, WorkspaceConflict } from "../tools/workspace-file.mjs";
 import { localizeSyntheticCase } from "../site/case-localization.mjs";
 import { translate } from "../site/locale.mjs";
+import { recordTransition } from "../site/operations.mjs";
 
 const sample = () => validateWorkspace(JSON.parse(readFileSync(new URL("../site/case.json", import.meta.url), "utf8")));
 const role = data => data.opportunities[0];
@@ -125,23 +126,29 @@ test("report language is independent and includes reviewed findings alongside la
   assert.ok(!renderReport(data, role(data)).includes(role(data).research[0].translations["zh-CN"].assertion));
 });
 
-test("v1 workspaces load and retain their legacy draft text across a v2 save", t => {
+test("v1 workspaces load and retain their legacy draft text across a v5 save", t => {
   const data = sample();
   const oldMaterial = material(data);
   for (const key of ["language", "market", "roleLanguage"]) delete oldMaterial.snapshot[key];
+  delete oldMaterial.snapshot.release;
   for (const claim of oldMaterial.snapshot.claims) {
     delete claim.sourceLanguage;
     delete claim.sourceText;
+    delete claim.evidenceRevision;
   }
   const previous = renderMaterial(oldMaterial);
   role(data).materials.push(oldMaterial);
   data.schemaVersion = 1;
   delete data.preferences;
+  delete data.priorities;
   for (const item of data.evidence) {
     delete item.language;
     delete item.translations;
+    delete item.trust;
   }
   for (const op of data.opportunities) {
+    delete op.decision;
+    delete op.operations;
     delete op.language;
     for (const note of op.research) {
       delete note.language;
@@ -151,12 +158,12 @@ test("v1 workspaces load and retain their legacy draft text across a v2 save", t
   const path = join(testDirectory(t, "migration"), "career.json");
   writeFileSync(path, JSON.stringify(data));
   const { data: migrated, revision } = readWorkspace(path);
-  assert.equal(migrated.schemaVersion, 2);
+  assert.equal(migrated.schemaVersion, 5);
   assert.equal(JSON.parse(readFileSync(path)).schemaVersion, 1);
   assert.equal(migrated.evidence[0].language, "und");
   assert.throws(() => material(migrated), /in the document language/);
   const saved = commitWorkspace(path, migrated, revision).data;
-  assert.equal(JSON.parse(readFileSync(path)).schemaVersion, 2);
+  assert.equal(JSON.parse(readFileSync(path)).schemaVersion, 5);
   assert.equal(renderMaterial(role(saved).materials[0]), previous);
 });
 
@@ -257,7 +264,8 @@ test("file workflow persists verified drafts, feedback and stage changes, and re
   const first = readWorkspace(path);
   const next = structuredClone(first.data);
   role(next).materials.push(material(next));
-  role(next).status = "interview";
+  recordTransition(role(next), { id: "stage-interview", on: "2026-09-10", kind: "advertised", status: "interview",
+    source: "Synthetic interview invitation", note: "" });
   role(next).feedback.push({
     id: "fb-interview", channel: "interview", date: "2026-09-10",
     observation: "Asked about measurement uncertainty.", nextStep: "Review the assumptions in the validation notebook.",
@@ -299,8 +307,8 @@ test("public build stages only named synthetic assets and rejects unexpected out
   });
   cli("--repo", "example/career-lab");
   const dist = join(directory, "dist");
-  const files = [".nojekyll", "case-localization.mjs", "case.json", "core.mjs", "demo.mjs", "favicon.png", "guide.html",
-    "i18n.mjs", "index.html", "locale.mjs", "repository.json", "styles.css", "zh-CN.mjs"];
+  const files = [".nojekyll", "case-localization.mjs", "case.json", "core.mjs", "decisions.mjs", "demo.mjs", "favicon.png", "guide.html",
+    "i18n.mjs", "index.html", "locale.mjs", "operations-example.mjs", "operations.mjs", "repository.json", "styles.css", "trust.mjs", "validation.mjs", "zh-CN.mjs"];
   assert.deepEqual(readdirSync(dist).sort(), files);
   assert.equal(JSON.parse(readFileSync(join(dist, "repository.json"))).repo, "example/career-lab");
   assert.equal(JSON.parse(readFileSync(join(dist, "case.json"))).mode, "synthetic");
@@ -311,4 +319,9 @@ test("public build stages only named synthetic assets and rejects unexpected out
   privateSample.mode = "private";
   writeFileSync(join(directory, "site", "case.json"), JSON.stringify(privateSample));
   assert.throws(() => cli(), /requires a synthetic case/);
+  privateSample.mode = "synthetic";
+  recordTransition(role(privateSample), { id: "test-event", on: "2026-09-10", kind: "advertised", status: "preparing",
+    source: "Deliberate non-public test operational record", note: "" });
+  writeFileSync(join(directory, "site", "case.json"), JSON.stringify(privateSample));
+  assert.throws(() => cli(), /must omit workspace operations/);
 });

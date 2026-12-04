@@ -1,4 +1,10 @@
 import { languages, markets, sourceLanguages, translate } from "./locale.mjs";
+import { emptyDecision, prepareDecisions, renderDecisionSections, validateDecision, validateInterviewStaging, validatePriorities } from "./decisions.mjs";
+import { checkProtocol, currentProtocol, emptyOperations, hasOperations, preserveHistory, renderOperationsSummary,
+  validateOperations } from "./operations.mjs";
+import { assert, choice, date, equalJSON, id, items, record, string } from "./validation.mjs";
+import { approvedAlternative, auditMaterial, defaultRelease, emptyTrust, evidenceFacts, mayDisclose, prepareEvidence,
+  validateRelease, validateTrust, wordingDecision } from "./trust.mjs";
 
 export const matchLabels = {
   direct: "Direct Match",
@@ -28,60 +34,54 @@ export const defaultPreferences = {
 };
 
 export function emptyWorkspace(mode = "private") {
-  return { schemaVersion: 2, mode, preferences: { ...defaultPreferences },
-    profile: { name: "", summary: "" }, evidence: [], opportunities: [] };
+  return { schemaVersion: 5, mode, preferences: { ...defaultPreferences },
+    profile: { name: "", summary: "" }, evidence: [], opportunities: [], priorities: [] };
 }
 
 export function newOpportunity(id, fields) {
   return {
-    id, language: "en", ...fields, requirements: [], mappings: [], research: [], materials: [], feedback: [],
+    id, language: "en", ...fields, requirements: [], mappings: [], research: [], materials: [], feedback: [], decision: emptyDecision(),
+    operations: emptyOperations(),
   };
 }
 
-function assert(condition, context, message) {
-  if (!condition) throw new Error(`${context} — ${message}`);
-}
-
-function record(value, keys, ctx) {
-  assert(value && typeof value === "object" && !Array.isArray(value), ctx, "expected an object");
-  assert(Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key)), ctx,
-    `expected fields ${keys.join(", ")}`);
-}
-
-function string(value, ctx, required = true, max = 16000) {
-  assert(typeof value === "string" && value.length <= max && (!required || value.trim()), ctx,
-    `expected ${required ? "non-empty " : ""}text of at most ${max} characters`);
-}
-
-function choice(value, choices, ctx) {
-  assert(choices.includes(value), ctx, `expected one of ${choices.join(", ")}`);
-}
-
-function id(value, ctx) {
-  assert(typeof value === "string" && /^[a-z0-9][a-z0-9-]{0,79}$/.test(value), ctx, "expected a stable lowercase ID");
-}
-
-function date(value, ctx) {
-  assert(typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value), ctx, "expected YYYY-MM-DD");
-  const parsed = new Date(`${value}T00:00:00Z`);
-  assert(Number.isFinite(+parsed) && parsed.toISOString().startsWith(value), ctx, "invalid calendar date");
-}
-
-function items(list, key, ctx, validate) {
-  assert(Array.isArray(list), ctx, "expected an array");
-  const seen = new Set();
-  for (const [index, value] of list.entries()) {
-    const itemContext = `${ctx}[${index}]`;
-    validate(value, itemContext);
-    assert(!seen.has(value[key]), itemContext, `duplicate ${key} ${value[key]}`);
-    seen.add(value[key]);
+export function validateWorkspace(data, { proposal = false } = {}) {
+  if (data?.schemaVersion === 1) return validateWorkspace(upgradeWorkspace(data), { proposal });
+  if (data?.schemaVersion === 2) {
+    record(data, ["schemaVersion", "mode", "preferences", "profile", "evidence", "opportunities"], "workspace");
+    const upgraded = structuredClone(data);
+    upgraded.schemaVersion = 3;
+    assert(Array.isArray(upgraded.evidence), "evidence", "expected an array");
+    for (const item of upgraded.evidence) {
+      record(item, ["id", "title", "claim", "source", "skills", "review", "language", "translations"], "evidence");
+      item.trust = emptyTrust();
+    }
+    return validateWorkspace(upgraded, { proposal });
   }
-}
-
-export function validateWorkspace(data) {
-  if (data?.schemaVersion === 1) return validateWorkspace(upgradeWorkspace(data));
-  record(data, ["schemaVersion", "mode", "preferences", "profile", "evidence", "opportunities"], "workspace");
-  assert(data.schemaVersion === 2, "schemaVersion", "unsupported version");
+  if (data?.schemaVersion === 3) {
+    record(data, ["schemaVersion", "mode", "preferences", "profile", "evidence", "opportunities"], "workspace");
+    const upgraded = structuredClone(data);
+    upgraded.schemaVersion = 4;
+    upgraded.priorities = [];
+    assert(Array.isArray(upgraded.opportunities), "opportunities", "expected an array");
+    for (const op of upgraded.opportunities) {
+      assert(op && !Object.hasOwn(op, "decision"), "opportunities", "expected version 3 opportunity");
+      op.decision = emptyDecision();
+    }
+    return validateWorkspace(upgraded, { proposal });
+  }
+  if (data?.schemaVersion === 4) {
+    const upgraded = structuredClone(data);
+    upgraded.schemaVersion = 5;
+    assert(Array.isArray(upgraded.opportunities), "opportunities", "expected an array");
+    for (const op of upgraded.opportunities) {
+      assert(op && !Object.hasOwn(op, "operations"), "opportunities", "expected version 4 opportunity");
+      op.operations = emptyOperations();
+    }
+    return validateWorkspace(upgraded, { proposal });
+  }
+  record(data, ["schemaVersion", "mode", "preferences", "profile", "evidence", "opportunities", "priorities"], "workspace");
+  assert(data.schemaVersion === 5, "schemaVersion", "unsupported version");
   choice(data.mode, ["private", "synthetic"], "mode");
   record(data.preferences, Object.keys(defaultPreferences), "preferences");
   choice(data.preferences.sourceLanguage, Object.keys(sourceLanguages), "preferences.sourceLanguage");
@@ -92,7 +92,7 @@ export function validateWorkspace(data) {
   string(data.profile.name, "profile.name", false, 160);
   string(data.profile.summary, "profile.summary", false);
   items(data.evidence, "id", "evidence", (value, ctx) => {
-    record(value, ["id", "title", "claim", "source", "skills", "review", "language", "translations"], ctx);
+    record(value, ["id", "title", "claim", "source", "skills", "review", "language", "translations", "trust"], ctx);
     id(value.id, ctx);
     string(value.title, ctx + ".title", true, 240);
     string(value.claim, ctx + ".claim");
@@ -102,9 +102,17 @@ export function validateWorkspace(data) {
     choice(value.review, ["pending", "verified"], ctx);
     choice(value.language, Object.keys(sourceLanguages), ctx + ".language");
     validateTranslations(value, ["title", "claim"], ctx);
+    validateTrust(value.trust, ctx + ".trust");
+    const lastCorrection = value.trust.corrections.at(-1);
+    if (lastCorrection) assert(equalJSON(lastCorrection.after, evidenceFacts(value)), ctx, "current facts must match the last correction");
   });
   const evidence = new Map(data.evidence.map(item => [item.id, item]));
-  items(data.opportunities, "id", "opportunities", (op, ctx) => validateOpportunity(op, evidence, ctx));
+  validatePriorities(data.priorities, "priorities");
+  items(data.opportunities, "id", "opportunities", (op, ctx) => {
+    validateOpportunity(op, evidence, ctx);
+    validateDecision(op, data.priorities, evidence, ctx + ".decision", proposal);
+    validateOperations(op, Object.keys(statuses), Object.keys(materialKinds), ctx + ".operations");
+  });
   return data;
 }
 
@@ -138,7 +146,7 @@ function validateTranslations(entry, textFields, ctx) {
 
 function validateOpportunity(op, evidence, ctx) {
   record(op, ["id", "title", "organization", "kind", "status", "summary", "requirements",
-    "mappings", "research", "materials", "feedback", "language"], ctx);
+    "mappings", "research", "materials", "feedback", "language", "decision", "operations"], ctx);
   id(op.id, ctx);
   string(op.title, ctx + ".title", true, 240);
   string(op.organization, ctx + ".organization", true, 240);
@@ -207,8 +215,14 @@ function validateMaterial(entry, ctx) {
   assert(Number.isInteger(entry.version) && entry.version > 0, ctx, "invalid version");
   date(entry.createdOn, ctx);
   const localized = Object.hasOwn(entry.snapshot ?? {}, "language");
+  const released = Object.hasOwn(entry.snapshot ?? {}, "release");
   const base = ["mode", "candidate", "role", "organization", "claims", "reviewItems"];
-  record(entry.snapshot, localized ? [...base, "language", "market", "roleLanguage"] : base, ctx);
+  const fields = localized ? [...base, "language", "market", "roleLanguage"] : base;
+  record(entry.snapshot, released ? [...fields, "release"] : fields, ctx);
+  if (released) {
+    assert(localized, ctx, "release metadata requires a document language");
+    validateRelease(entry.snapshot.release, ctx + ".release");
+  }
   const { mode, candidate, role, organization, claims, reviewItems } = entry.snapshot;
   if (localized) {
     choice(entry.snapshot.language, Object.keys(languages), ctx + ".language");
@@ -221,9 +235,11 @@ function validateMaterial(entry, ctx) {
   string(organization, ctx + ".organization", true, 240);
   assert(Array.isArray(claims) && claims.length > 0 && Array.isArray(reviewItems), ctx, "invalid snapshot lists");
   const claimKeys = new Set();
+  const evidenceVariants = new Map();
   for (const claim of claims) {
-    const fields = ["requirementId", "requirement", "kind", "evidenceId", "title", "text", "source"];
-    record(claim, localized ? [...fields, "sourceLanguage", "sourceText"] : fields, ctx);
+    const baseClaim = ["requirementId", "requirement", "kind", "evidenceId", "title", "text", "source"];
+    const claimFields = localized ? [...baseClaim, "sourceLanguage", "sourceText"] : baseClaim;
+    record(claim, released ? [...claimFields, "evidenceRevision"] : claimFields, ctx);
     choice(claim.kind, ["direct", "transferable", "latent"], ctx);
     id(claim.requirementId, ctx);
     id(claim.evidenceId, ctx);
@@ -235,12 +251,20 @@ function validateMaterial(entry, ctx) {
       choice(claim.sourceLanguage, Object.keys(languages), ctx + ".sourceLanguage");
       string(claim.sourceText, ctx + ".sourceText");
     }
+    if (released) {
+      assert(Number.isSafeInteger(claim.evidenceRevision) && claim.evidenceRevision > 0, ctx, "invalid evidence revision");
+      const version = [claim.title, claim.text, claim.source, claim.sourceLanguage, claim.sourceText, claim.evidenceRevision];
+      const previous = evidenceVariants.get(claim.evidenceId);
+      assert(!previous || equalJSON(previous, version), ctx, "one material must use one evidence version per ID");
+      evidenceVariants.set(claim.evidenceId, version);
+    }
   }
   items(reviewItems, "requirementId", ctx + ".reviewItems", (item, path) => {
     record(item, ["requirementId", "requirement", "state"], path);
     id(item.requirementId, path);
     string(item.requirement, path + ".requirement");
-    choice(item.state, localized ? ["pending", "gap", "missing", "translation"] : ["pending", "gap", "missing"], path);
+    const states = localized ? ["pending", "gap", "missing", "translation"] : ["pending", "gap", "missing"];
+    choice(item.state, released ? [...states, "disclosure", "omitted", "wording"] : states, path);
   });
 }
 
@@ -263,38 +287,52 @@ export function coverage(rows) {
   return counts;
 }
 
-function evidenceWording(item, language) {
+function evidenceWording(item, language, useApproved) {
   if (item.language === "und") return undefined;
-  if (item.language === language) return item;
-  const translation = item.translations[language];
-  return translation?.review === "verified" ? translation : undefined;
+  const initial = item.language === language ? item : item.translations[language];
+  const alternative = useApproved ? approvedAlternative(item, language) : undefined;
+  if (alternative) return { title: initial?.review === "verified" ? initial.title : item.title, claim: alternative };
+  return initial?.review === "verified" ? initial : undefined;
 }
 
-export function materialRows(workspace, opportunity, language) {
+export function materialRows(workspace, opportunity, language, release = defaultRelease) {
+  const omitted = new Set(release.omissions.map(entry => entry.evidenceId));
   return mappingRows(workspace, opportunity).map(row => {
     if (!row.eligible) return row;
-    const wording = row.linked.map(item => evidenceWording(item, language));
-    return wording.every(Boolean) ? { ...row, wording } : { ...row, state: "translation", eligible: false };
+    if (row.linked.some(item => !mayDisclose(item, release.audience))) return { ...row, state: "disclosure", eligible: false };
+    if (row.linked.some(item => omitted.has(item.id))) return { ...row, state: "omitted", eligible: false };
+    const wording = row.linked.map(item => evidenceWording(item, language, release.useApproved));
+    if (!wording.every(Boolean)) return { ...row, state: "translation", eligible: false };
+    if (row.linked.some((item, index) => wordingDecision(item, language, wording[index].claim)?.decision === "rejected")) {
+      return { ...row, state: "wording", eligible: false };
+    }
+    return { ...row, wording };
   });
 }
 
 export function createMaterial(workspace, opportunity, kind, materialId, createdOn, {
   language = workspace.preferences.documentLanguage, market = workspace.preferences.market,
+  audience = defaultRelease.audience, omissions = [], useApproved = false,
 } = {}) {
   choice(language, Object.keys(languages), "materials.language");
   choice(market, Object.keys(markets), "materials.market");
-  const rows = materialRows(workspace, opportunity, language);
+  const release = structuredClone({ audience, omissions, useApproved });
+  validateRelease(release, "materials.release");
+  const relevant = new Set([...opportunity.mappings.flatMap(mapping => mapping.evidenceIds),
+    ...opportunity.materials.flatMap(material => material.snapshot.claims.map(claim => claim.evidenceId))]);
+  for (const omission of omissions) assert(relevant.has(omission.evidenceId), "materials", "an omission must name evidence linked to this opportunity");
+  const rows = materialRows(workspace, opportunity, language, release);
   const claims = rows.filter(row => row.eligible).flatMap(row => row.linked.map((item, index) => ({
     requirementId: row.requirement.id, requirement: row.requirement.text, kind: row.kind,
     evidenceId: item.id, title: row.wording[index].title, text: row.wording[index].claim, source: item.source,
-    sourceLanguage: item.language, sourceText: item.claim,
+    sourceLanguage: item.language, sourceText: item.claim, evidenceRevision: item.trust.factVersion,
   })));
   assert(claims.length > 0, "materials", "verify at least one mapping and its linked evidence in the document language first");
   const material = {
     id: materialId, kind, createdOn, version: opportunity.materials.filter(item => item.kind === kind).length + 1,
     snapshot: {
       mode: workspace.mode, candidate: workspace.profile.name, role: opportunity.title, organization: opportunity.organization,
-      language, market, roleLanguage: opportunity.language,
+      language, market, roleLanguage: opportunity.language, release,
       claims, reviewItems: rows.filter(row => !row.eligible).map(row => ({
         requirementId: row.requirement.id, requirement: row.requirement.text, state: row.state,
       })),
@@ -326,6 +364,49 @@ export function renderMaterial(material) {
   }
   appendReview(lines, reviewItems, message => message);
   return lines.join("\n") + "\n";
+}
+
+export function renderShareableMaterial(workspace, material) {
+  const submission = materialSubmission(workspace, material);
+  assert(!submission.check || submission.check.ready, "materials", "resolve application protocol checks before sharing");
+  return submission.text;
+}
+
+export function materialSubmission(workspace, material) {
+  const { release, claims, language, market, role, organization, candidate, mode } = material.snapshot;
+  assert(release && release.audience !== "internal", "materials", "create an application or public draft before sharing");
+  assert(auditMaterial(workspace, material).length === 0, "materials", "resolve the current evidence audit before sharing");
+  const t = message => translate(language, message);
+  const owners = workspace.opportunities.filter(op => op.materials.some(version => version.id === material.id && equalJSON(version, material)));
+  assert(owners.length < 2, "materials", "the saved material belongs to more than one opportunity");
+  const [op] = owners;
+  assert(release.audience !== "application" || op || !workspace.opportunities.some(other =>
+    other.operations.protocols.some(rule => rule.kind === material.kind)),
+  "materials", "save the application draft before checking its opportunity rules");
+  const rule = currentProtocol(op, material);
+  const plain = rule?.format === "text";
+  const format = (level, value) => plain ? value : `${"#".repeat(level)} ${value}`;
+  const literal = value => {
+    const line = value.replace(/[\r\n\t]+/g, " ");
+    return plain ? line : line.replace(/[\\`*_[\]<>!&|#~]/g, char => "\\" + char);
+  };
+  const heading = materialTitle(material.kind, market, language);
+  const lines = [format(1, heading), ""];
+  if (mode === "synthetic") lines.push(t("Synthetic example · Review draft"), "");
+  if (release.audience === "application") {
+    if (candidate) lines.push(literal(candidate), "");
+    lines.push(literal(role) + " · " + literal(organization), "");
+  }
+  const display = material.kind === "cv" || release.audience === "public"
+    ? [...new Map(claims.map(claim => [claim.evidenceId, claim])).values()] : claims;
+  const marketHeading = marketHeadings[market][material.kind];
+  if (marketHeading) lines.push(format(2, t(marketHeading)), "");
+  for (const claim of display) {
+    if (material.kind !== "cv" && release.audience === "application") lines.push(format(3, t("Verified experience")), "");
+    lines.push(`- ${literal(claim.text)}`);
+  }
+  const text = lines.join("\n") + "\n";
+  return { text, format: plain ? "text" : "markdown", check: rule && checkProtocol(op, rule, text, language) };
 }
 
 const marketHeadings = {
@@ -377,7 +458,8 @@ function appendReview(lines, items, t) {
   if (!items.length) return;
   lines.push("", `## ${t("Internal review · coverage gaps")}`, "");
   const labels = { pending: "Needs review", gap: matchLabels.gap, missing: matchLabels.missing,
-    translation: "Verified wording needed in the document language" };
+    translation: "Verified wording needed in the document language", disclosure: "Evidence withheld for this audience",
+    omitted: "Evidence intentionally omitted", wording: "Rejected wording needs replacement" };
   for (const item of items) lines.push(`- ${t(labels[item.state])} · ${item.requirement}`);
 }
 
@@ -407,6 +489,8 @@ export function renderReport(workspace, opportunity, language = workspace.prefer
     if (row.linked.length) lines.push(`  - ${t("Evidence IDs")}: ${row.linked.map(item => item.id).join(", ")}`);
     if (row.mapping) lines.push(`  - ${t("Recorded mapping rationale")}: ${row.mapping.rationale}`);
   }
+  lines.push(...renderDecisionSections(workspace, opportunity, language));
+  lines.push(...renderOperationsSummary(opportunity, language));
   return lines.join("\n") + "\n";
 }
 
@@ -414,21 +498,34 @@ export const researchConfidence = { documented: "Documented", hypothesis: "Hypot
 
 export function prepareUpdate(current, next) {
   current = validateWorkspace(current);
-  next = validateWorkspace(next);
+  const hasDecisions = current.priorities.length || current.opportunities.some(op =>
+    Object.values(op.decision).some(entries => entries.length));
+  assert(!hasDecisions || [4, 5].includes(next?.schemaVersion), "workspace", "read the current workspace before updating decision records");
+  assert(!current.opportunities.some(hasOperations) || next?.schemaVersion === 5,
+    "workspace", "read the current version 5 workspace before updating operational records");
+  next = validateWorkspace(next, { proposal: true });
   assert(current.mode === next.mode, "workspace", "workspace mode is fixed");
   const previousEvidence = new Map(current.evidence.map(item => [item.id, item]));
-  const revisedEvidence = new Set(next.evidence.filter(item => {
-    const before = previousEvidence.get(item.id);
-    return before && ["title", "claim", "source"].some(field => before[field] !== item[field]);
-  }).map(item => item.id));
+  const retained = new Set(next.evidence.map(item => item.id));
+  for (const item of current.evidence) {
+    assert(retained.has(item.id) || (!item.trust.lockedOn && !item.trust.wordings.length), item.id,
+      "evidence with a lock or wording history must be kept");
+  }
   const previous = new Map(current.opportunities.map(item => [item.id, item]));
   const projected = structuredClone(next);
+  validateInterviewStaging(projected, current);
+  const revisedEvidence = new Set();
   for (const item of projected.evidence) {
-    if (revisedEvidence.has(item.id)) item.review = "pending";
-    resetTranslationReview(item, previousEvidence.get(item.id), ["title", "claim", "source", "language"], ["title", "claim"]);
+    if (prepareEvidence(previousEvidence.get(item.id), item)) {
+      revisedEvidence.add(item.id);
+      item.review = "pending";
+      for (const translation of Object.values(item.translations)) translation.review = "pending";
+    } else resetTranslationReview(item, previousEvidence.get(item.id), ["title", "claim", "source", "language"], ["title", "claim"]);
   }
   for (const op of projected.opportunities) {
     const before = previous.get(op.id);
+    preserveHistory(op, before);
+    prepareDecisions(projected, op, current, before);
     const previousResearch = new Map((before?.research ?? []).map(item => [item.id, item]));
     for (const note of op.research) {
       resetTranslationReview(note, previousResearch.get(note.id), ["assertion", "source", "language"], ["assertion"]);
@@ -455,15 +552,15 @@ export function prepareUpdate(current, next) {
     const additions = op.materials.splice(saved.length);
     for (const item of additions) {
       const expected = createMaterial(projected, op, item.kind, item.id, item.createdOn, {
-        language: item.snapshot.language, market: item.snapshot.market,
+        language: item.snapshot.language, market: item.snapshot.market, ...item.snapshot.release,
       });
       assert(equalJSON(item, expected), op.id, "new material must match the current verified evidence");
       op.materials.push(expected);
     }
     previous.delete(op.id);
   }
-  assert([...previous.values()].every(item => !item.materials.length), "workspace",
-    "opportunities with saved material versions must be kept; use Closed status");
+  assert([...previous.values()].every(item => !item.materials.length && !hasOperations(item)), "workspace",
+    "opportunities with saved material versions or operational records must be kept; use Closed status");
   return validateWorkspace(projected);
 }
 
@@ -476,12 +573,4 @@ function resetTranslationReview(entry, previous, sourceFields, translationFields
       translation.review = "pending";
     }
   }
-}
-
-function equalJSON(left, right) {
-  if (left === right) return true;
-  if (!left || !right || typeof left !== "object" || typeof right !== "object") return false;
-  if (Array.isArray(left) !== Array.isArray(right)) return false;
-  return Object.keys(left).length === Object.keys(right).length &&
-    Object.keys(left).every(key => Object.hasOwn(right, key) && equalJSON(left[key], right[key]));
 }

@@ -31,32 +31,34 @@
       <div class="shell hero-layout">
         <div class="hero-copy">
           <p class="eyebrow"><span class="live-dot"></span><span data-i18n>Open source · Local first</span></p>
-          <h1><span data-i18n>See where your</span><br><span class="hero-word-space"> </span><span data-i18n>experience</span><span class="hero-word-space"> </span><em data-i18n>fits.</em></h1>
-          <p class="lead" data-i18n>A career intelligence workspace for researchers and engineers. Investigate opportunities, map each requirement to real evidence, and build applications you can stand behind.</p>
+          <h1><span data-i18n>From job signal</span> <em data-i18n>to a decision.</em></h1>
+          <p class="lead" data-i18n>A local career workspace for researchers and engineers. Track promising leads, plan competing deadlines and prepare applications from verified evidence.</p>
           <div class="actions">
-            <a class="button primary" href="#demo" data-i18n>Explore the demo</a>
-            <a class="button outline" href="guide.html" data-i18n>Read the quickstart</a>
+            <a class="button primary" id="try-operations" href="#workspace-preview" data-i18n>Try the workspace preview</a>
+            <a class="button outline" href="#demo" data-i18n>Explore evidence matching</a>
           </div>
         </div>
-        <div class="hero-visual" aria-hidden="true">
-          <div class="orb"></div>
-          <div class="lab-window">
-            <div class="lab-top"><span><i></i><i></i><i></i></span><span data-i18n>THE EVIDENCE LAB</span></div>
-            <div class="lab-content">
-              <div class="lab-label"><span class="tiny-square"></span> <span data-i18n>JD ↔ CANDIDATE EVIDENCE</span></div>
-              <div class="lab-row"><span class="lab-index">01</span><b data-i18n>Thermal model validation</b><span class="tag direct" data-i18n>Direct</span></div>
-              <div class="lab-row"><span class="lab-index">02</span><b data-i18n>Instrument data quality</b><span class="tag transferable" data-i18n>Transferable</span></div>
-              <div class="lab-row active"><span class="lab-index">03</span><b data-i18n>Failure triage in a lab handover</b><span class="tag latent" data-i18n>Latent</span></div>
-              <div class="lab-footer"><span class="live-dot"></span><span data-i18n>Source linked</span><span class="lab-check" data-i18n>Candidate review pending</span></div>
-            </div>
+        <section class="workspace-preview" id="workspace-preview" aria-labelledby="workspace-preview-title">
+          <header class="preview-header">
+            <h2 id="workspace-preview-title" data-i18n>Workspace preview</h2><span class="tag neutral" data-i18n>Synthetic case</span>
+          </header>
+          <div class="preview-steps" role="group" aria-label="Preview steps" data-i18n-aria>
+            <button type="button" data-scene="signal" aria-pressed="true" data-i18n>Track a lead</button>
+            <button type="button" data-scene="plan" aria-pressed="false" data-i18n>Plan the work</button>
+            <button type="button" data-scene="submit" aria-pressed="false" data-i18n>Check a draft</button>
           </div>
-        </div>
+          <div id="preview-scene" class="preview-scene" aria-live="polite">
+            <h3 data-i18n>One opportunity, from lead to preparation.</h3>
+            <p class="muted" data-i18n>Follow dated sources as a funded project becomes an advertised role.</p>
+          </div>
+          <footer class="preview-footer"><a href="guide.html#quickstart" data-i18n>Run the full workspace locally</a></footer>
+        </section>
       </div>
     </section>
 
     <section class="section shell" id="workflow">
       <p class="eyebrow" data-i18n>The workflow</p>
-      <h2 data-i18n>From a lead to a decision.</h2>
+      <h2 data-i18n>What you do at each step.</h2>
       <ol class="workflow">
         <li><b data-i18n>Discover</b><span data-i18n>Find an advert or a project signal.</span></li>
         <li><b data-i18n>Investigate</b><span data-i18n>Check the role, team and funding.</span></li>
