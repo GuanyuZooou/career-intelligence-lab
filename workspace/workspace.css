@@ -63,6 +63,10 @@
 .audit-facts :is(del, ins) { display: block; white-space: pre-wrap; }
 #preview-comparison { margin-block: .6rem; }
 .draft-options { align-items: end; }
+.decision-section { margin-top: 1.6rem; }
+.decision-section h2, .view-section > .panel-toolbar h2 { font-size: 1.2rem; }
+.checklist .field { padding-block: .35rem; }
+.view-section > .source-block + .record-list { margin-top: .8rem; }
 .section-note { margin-bottom: .8rem; }
 dialog { background: #191b30; border: 1px solid #60547d; color: var(--ink); border-radius: 14px; width: min(calc(100% - 2rem), 680px); max-height: 90dvh; padding: clamp(1rem, 4vw, 1.55rem); box-shadow: 0 20px 90px #05050bbe; }
 dialog::backdrop { background: #090915b5; }

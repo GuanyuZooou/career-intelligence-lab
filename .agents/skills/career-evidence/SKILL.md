@@ -23,4 +23,6 @@ Each review state is independent of the match type. Mark evidence and mappings v
 
 Read the saved fact revision and correction history before proposing a change. If a fact is locked, present the before and after values and reason. Append the correction using the workspace contract, then obtain fresh verification for changed evidence and mappings. Record numbers with unit, scope, source, verification method, limitations and authorised wording. Check whether the value counts independent entities, repeated events, files or team totals before reusing it. Treat recorded rejections as binding for the same wording. Approval and wider disclosure require the candidate's explicit direction.
 
+Use a requirement-linked capability interview when evidence is incomplete. Ask for a real situation, the person's own action, outcome, locator and limits. Continue with the first unanswered question. Stage only a pending private evidence item after the user confirms the proposed wording. Leave existing mappings and locked facts intact. Revisit answers if the requirement changes and keep capability inference separate from the user's verified contribution.
+
 For changes, follow `docs/workspace.md` next to the project's CLI. Present open verification questions alongside the draft mapping. Keep raw records and private research out of the public repository.

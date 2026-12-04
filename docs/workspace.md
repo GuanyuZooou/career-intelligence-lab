@@ -2,19 +2,19 @@
 
 English · [简体中文](zh-CN/workspace.md)
 
-## Version 3
+## Version 4
 
 The [synthetic fixture](../site/case.json) is a runnable example and the [shared engine](../site/core.mjs) validates it. Fields and IDs use English identifiers regardless of content. Dates are ISO calendar days. A locator can be a URL, page, artifact or approved excerpt.
 
 | Record | Fields and meaning |
 | --- | --- |
-| Workspace | `schemaVersion: 3`, fixed `mode` (`private` or `synthetic`), `preferences`, `profile`, `evidence[]`, `opportunities[]` |
+| Workspace | `schemaVersion: 4`, fixed `mode` (`private` or `synthetic`), `preferences`, `profile`, `evidence[]`, `opportunities[]`, `priorities[]` |
 | Preferences | `sourceLanguage` (new-record default), `reportLanguage`, `documentLanguage`, `market` |
 | Language codes | `en`, `zh-CN`. Source records also accept `und` for an as-yet unlabelled original |
 | Markets | `uk`, `us`, `cn`. The actual advert takes precedence over the market template |
 | Profile | `name`, `summary` |
 | Evidence | `id`, `title`, `claim`, `source`, `skills[]`, `review`, `language`, `translations`, `trust` |
-| Opportunity | `id`, `title`, `organization`, `kind`, `status`, `summary`, `language`, `requirements[]`, `mappings[]`, `research[]`, `materials[]`, `feedback[]` |
+| Opportunity | `id`, `title`, `organization`, `kind`, `status`, `summary`, `language`, `requirements[]`, `mappings[]`, `research[]`, `materials[]`, `feedback[]`, `decision` |
 | Requirement | `id`, original `text`, `priority`. Uses the containing JD’s language |
 | Mapping | `requirementId`, `kind`, `evidenceIds[]`, `rationale`, `review`, `confirmation`. A verified mapping requires a confirmation record |
 | Research | `id`, `area`, `assertion`, `source`, `observedOn`, `confidence`, `language`, `translations` |
@@ -43,9 +43,20 @@ node tools/career.mjs export-material --data "/private/career.json" --opportunit
 
 `--share` rechecks current evidence and exports a whitelisted view. Without `--share`, Markdown contains internal notes and provenance. Public copies omit candidate, role and employer metadata. Check the literal body before sharing. Existing downloaded files cannot be revoked.
 
+### Opportunity decisions
+
+| Record | Fields and rules |
+| --- | --- |
+| Workspace `priorities[]` | `id`, `title`, `threshold`, `level` (`must`, `high`, `medium`, `low`). Each opportunity applies these same user-authored thresholds separately |
+| Opportunity `decision.hypotheses[]` | `id`, `statement`, `supportIds[]`, `counterIds[]`, `unknowns`, `nextAction`, `confidence` (`unknown`, `low`, `medium`, `high`), `conclusion` (`open`, `supported`, `refuted`), `resolution`, `reviewedOn`. Each research ID can take one position. An open item uses empty resolution and a null date. A reviewed conclusion needs a documented source on its side |
+| Opportunity `decision.interviews[]` | `requirementId`, `requirementText`, `situation`, `action`, `result`, `source`, `limits`, `capability`, `evidenceId`. One interview per requirement. Save incomplete answers with null evidence ID. A completed, current interview can stage new private pending evidence with `stageInterviewEvidence(workspace, opportunity, interview, { id, title, claim, language })` |
+| Opportunity `decision.fit[]` | `priorityId`, `outcome` (`unknown`, `meets`, `fails`), `researchIds[]`, `rationale`, `tradeOff`, `nextAction`, `reviewedOn`. Fixed outcomes need a documented source, check date and rationale. An unknown has a null date |
+
+Only link research within the current opportunity. Editing the premise, threshold, source choice or original linked note reopens affected decisions. A newly staged evidence item cannot be verified or enter a verified mapping in the same save. Update the evidence and mapping through the existing review workflow. To read the internal Markdown report without changing the file, use `node tools/career.mjs inspect-opportunity --data "/private/career.json" --opportunity op-thermal`.
+
 ### Reading old workspaces
 
-The app reads v1 and v2 JSON without rewriting on load. V1 originals need a language label. V1 and v2 evidence receives private disclosure, revision 1, no lock and empty histories. A normal successful save writes v3. Historical draft snapshots remain unchanged and downloadable as internal copies. Create a new audience-specific draft to use shareable export. Save a private backup before first write if you need to reopen the file in the prior app.
+The app reads v1–v3 JSON without rewriting on load. V1 originals need a language label. V1 and v2 evidence receives private disclosure, revision 1, no lock and empty histories. V3 retains its trust records. All older versions start with empty decision records and priorities. A normal successful save writes v4. Historical draft snapshots remain unchanged and downloadable as internal copies. Use the current v4 workspace when preparing edits to a file with decisions. Save a private pre-save backup if you need to reopen the file in the prior app.
 
 ## Agent handoff
 

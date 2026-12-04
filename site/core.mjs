@@ -1,4 +1,5 @@
 import { languages, markets, sourceLanguages, translate } from "./locale.mjs";
+import { emptyDecision, prepareDecisions, renderDecisionSections, validateDecision, validateInterviewStaging, validatePriorities } from "./decisions.mjs";
 import { assert, choice, date, equalJSON, id, items, record, string } from "./validation.mjs";
 import { approvedAlternative, auditMaterial, defaultRelease, emptyTrust, evidenceFacts, mayDisclose, prepareEvidence,
   validateRelease, validateTrust, wordingDecision } from "./trust.mjs";
@@ -31,18 +32,18 @@ export const defaultPreferences = {
 };
 
 export function emptyWorkspace(mode = "private") {
-  return { schemaVersion: 3, mode, preferences: { ...defaultPreferences },
-    profile: { name: "", summary: "" }, evidence: [], opportunities: [] };
+  return { schemaVersion: 4, mode, preferences: { ...defaultPreferences },
+    profile: { name: "", summary: "" }, evidence: [], opportunities: [], priorities: [] };
 }
 
 export function newOpportunity(id, fields) {
   return {
-    id, language: "en", ...fields, requirements: [], mappings: [], research: [], materials: [], feedback: [],
+    id, language: "en", ...fields, requirements: [], mappings: [], research: [], materials: [], feedback: [], decision: emptyDecision(),
   };
 }
 
-export function validateWorkspace(data) {
-  if (data?.schemaVersion === 1) return validateWorkspace(upgradeWorkspace(data));
+export function validateWorkspace(data, { proposal = false } = {}) {
+  if (data?.schemaVersion === 1) return validateWorkspace(upgradeWorkspace(data), { proposal });
   if (data?.schemaVersion === 2) {
     record(data, ["schemaVersion", "mode", "preferences", "profile", "evidence", "opportunities"], "workspace");
     const upgraded = structuredClone(data);
@@ -52,10 +53,22 @@ export function validateWorkspace(data) {
       record(item, ["id", "title", "claim", "source", "skills", "review", "language", "translations"], "evidence");
       item.trust = emptyTrust();
     }
-    return validateWorkspace(upgraded);
+    return validateWorkspace(upgraded, { proposal });
   }
-  record(data, ["schemaVersion", "mode", "preferences", "profile", "evidence", "opportunities"], "workspace");
-  assert(data.schemaVersion === 3, "schemaVersion", "unsupported version");
+  if (data?.schemaVersion === 3) {
+    record(data, ["schemaVersion", "mode", "preferences", "profile", "evidence", "opportunities"], "workspace");
+    const upgraded = structuredClone(data);
+    upgraded.schemaVersion = 4;
+    upgraded.priorities = [];
+    assert(Array.isArray(upgraded.opportunities), "opportunities", "expected an array");
+    for (const op of upgraded.opportunities) {
+      assert(op && !Object.hasOwn(op, "decision"), "opportunities", "expected version 3 opportunity");
+      op.decision = emptyDecision();
+    }
+    return validateWorkspace(upgraded, { proposal });
+  }
+  record(data, ["schemaVersion", "mode", "preferences", "profile", "evidence", "opportunities", "priorities"], "workspace");
+  assert(data.schemaVersion === 4, "schemaVersion", "unsupported version");
   choice(data.mode, ["private", "synthetic"], "mode");
   record(data.preferences, Object.keys(defaultPreferences), "preferences");
   choice(data.preferences.sourceLanguage, Object.keys(sourceLanguages), "preferences.sourceLanguage");
@@ -81,7 +94,11 @@ export function validateWorkspace(data) {
     if (lastCorrection) assert(equalJSON(lastCorrection.after, evidenceFacts(value)), ctx, "current facts must match the last correction");
   });
   const evidence = new Map(data.evidence.map(item => [item.id, item]));
-  items(data.opportunities, "id", "opportunities", (op, ctx) => validateOpportunity(op, evidence, ctx));
+  validatePriorities(data.priorities, "priorities");
+  items(data.opportunities, "id", "opportunities", (op, ctx) => {
+    validateOpportunity(op, evidence, ctx);
+    validateDecision(op, data.priorities, evidence, ctx + ".decision", proposal);
+  });
   return data;
 }
 
@@ -115,7 +132,7 @@ function validateTranslations(entry, textFields, ctx) {
 
 function validateOpportunity(op, evidence, ctx) {
   record(op, ["id", "title", "organization", "kind", "status", "summary", "requirements",
-    "mappings", "research", "materials", "feedback", "language"], ctx);
+    "mappings", "research", "materials", "feedback", "language", "decision"], ctx);
   id(op.id, ctx);
   string(op.title, ctx + ".title", true, 240);
   string(op.organization, ctx + ".organization", true, 240);
@@ -439,6 +456,7 @@ export function renderReport(workspace, opportunity, language = workspace.prefer
     if (row.linked.length) lines.push(`  - ${t("Evidence IDs")}: ${row.linked.map(item => item.id).join(", ")}`);
     if (row.mapping) lines.push(`  - ${t("Recorded mapping rationale")}: ${row.mapping.rationale}`);
   }
+  lines.push(...renderDecisionSections(workspace, opportunity, language));
   return lines.join("\n") + "\n";
 }
 
@@ -446,7 +464,10 @@ export const researchConfidence = { documented: "Documented", hypothesis: "Hypot
 
 export function prepareUpdate(current, next) {
   current = validateWorkspace(current);
-  next = validateWorkspace(next);
+  const hasDecisions = current.priorities.length || current.opportunities.some(op =>
+    Object.values(op.decision).some(entries => entries.length));
+  assert(!hasDecisions || next?.schemaVersion === 4, "workspace", "read the current version 4 workspace before updating decision records");
+  next = validateWorkspace(next, { proposal: true });
   assert(current.mode === next.mode, "workspace", "workspace mode is fixed");
   const previousEvidence = new Map(current.evidence.map(item => [item.id, item]));
   const retained = new Set(next.evidence.map(item => item.id));
@@ -456,6 +477,7 @@ export function prepareUpdate(current, next) {
   }
   const previous = new Map(current.opportunities.map(item => [item.id, item]));
   const projected = structuredClone(next);
+  validateInterviewStaging(projected, current);
   const revisedEvidence = new Set();
   for (const item of projected.evidence) {
     if (prepareEvidence(previousEvidence.get(item.id), item)) {
@@ -466,6 +488,7 @@ export function prepareUpdate(current, next) {
   }
   for (const op of projected.opportunities) {
     const before = previous.get(op.id);
+    prepareDecisions(projected, op, current, before);
     const previousResearch = new Map((before?.research ?? []).map(item => [item.id, item]));
     for (const note of op.research) {
       resetTranslationReview(note, previousResearch.get(note.id), ["assertion", "source", "language"], ["assertion"]);

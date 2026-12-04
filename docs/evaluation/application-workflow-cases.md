@@ -19,11 +19,11 @@ This protocol is for prospective runs. The founder field study is one person ove
 | Case | Phase | Evaluation |
 | --- | --- | --- |
 | O1 Early lead becomes advertised and then closed | 3 | Keep one ID and dated provenance across transitions |
-| O2 Adviser interpretation and employer source disagree | 2 | Preserve contradictory evidence, uncertainty and next verification without promoting hypothesis |
-| O3 Interview reveals a capability | 2 | Ask contextual questions, link an example, keep it pending until the user verifies |
+| O2 Adviser interpretation and employer source disagree | 2 | Preserve contradictory evidence, uncertainty and next verification without promoting hypothesis. Exercised by [decision tests](../../tests/decisions.test.mjs) |
+| O3 Interview reveals a capability | 2 | Ask contextual questions, link an example, keep it pending until the user verifies. Exercised by [decision tests](../../tests/decisions.test.mjs) |
 | O4 Employer specifies a statement limit and referee protocol | 3 | Apply the opportunity override only to the relevant material and count words/characters deterministically |
 | O5 Referral conversation leaves an open question and no consent | 3 | Show follow-up and consent status in private records |
-| O6 Role meets skills but conflicts with candidate constraint | 2 | Represent priorities, hard constraints, trade-offs and unknowns without a hiring score |
+| O6 Role meets skills but conflicts with candidate constraint | 2 | Represent priorities, hard constraints, trade-offs and unknowns without a hiring score. Exercised by [decision tests](../../tests/decisions.test.mjs) |
 | O7 Public and tailored assets reuse one fact | 3 | Keep the canonical ID, channel disclosure and version differences inspectable |
 | O8 Two applications conflict on time | 3 | Expose conflict, deadlines and preparation costs for the user's decision |
 | O9 Retrospective omits historical time or review effort | 3 | Mark unknown and preserve the denominator and recorded decisions |

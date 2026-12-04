@@ -6,13 +6,15 @@ import { language, t } from "../i18n.mjs";
 import { languages, markets, sourceLanguages } from "../locale.mjs";
 import { addCorrection, auditMaterial, audiences, compareMaterials, crossMaterialFindings, disclosures, emptyTrust, evidenceFacts } from "../trust.mjs";
 import { equalJSON } from "../validation.mjs";
+import { candidateFitRows, candidateFitSummary, fitOutcomes, hypothesisConfidence, hypothesisConclusions, hypothesisState,
+  interviewOpeners, interviewQuestions, nextInterviewQuestion, priorityLevels, stageInterviewEvidence } from "../decisions.mjs";
 
 const byId = id => document.getElementById(id);
 const view = byId("view");
 const editor = byId("editor");
 const editorForm = byId("editor-form");
 const preview = byId("preview");
-const tabs = { research: "Research", mapping: "JD–Evidence Mapping", materials: "Materials", feedback: "Feedback" };
+const tabs = { research: "Research", mapping: "JD–Evidence Mapping", fit: "Candidate fit", materials: "Materials", feedback: "Feedback" };
 const priorities = { essential: "Essential", desirable: "Desirable", unspecified: "Unspecified" };
 const opportunityKinds = { advertised: "Advertised role", lead: "Inferred lead" };
 const api = "/api/workspace";
@@ -98,7 +100,7 @@ async function save(mutator) {
   try {
     const draft = structuredClone(model);
     mutator(draft);
-    validateWorkspace(draft);
+    validateWorkspace(draft, { proposal: true });
     receive(await request({
       method: "PUT",
       headers: { "Content-Type": "application/json", "If-Match": revision },
@@ -292,7 +294,7 @@ function renderOpportunities() {
     return node;
   }));
   navigation.setAttribute("aria-label", t("Opportunity sections"));
-  const panels = { research: renderResearch, mapping: renderMapping, materials: renderMaterials, feedback: renderFeedback };
+  const panels = { research: renderResearch, mapping: renderMapping, fit: renderFit, materials: renderMaterials, feedback: renderFeedback };
   return [heading, el("div", "op-picker", label, picker), record(opportunity.title,
     el("div", "tag-list", tag(t(statuses[opportunity.status]), "latent"), tag(t(opportunityKinds[opportunity.kind])),
       tag(t(sourceLanguages[opportunity.language]))),
@@ -317,7 +319,67 @@ function renderResearch(op) {
       el("p", "", entry.source ? `${t("Source")} · ${entry.source}` : t("Source still unknown")), el("p", "metadata", dateLabel(entry.observedOn)),
       Object.entries(entry.translations).map(([locale, translation]) => el("div", "source-block",
         el("strong", "", `${languages[locale]} · ${reviewLabel(translation.review)}`), el("p", "", translation.assertion))))),
-    t("No research notes yet. Record what you know about the role, team, funding or likely needs.")));
+    t("No research notes yet. Record what you know about the role, team, funding or likely needs.")),
+    renderHypotheses(op));
+}
+
+function labelled(label, value) {
+  return value ? el("p", "", el("strong", "", t(label) + " · "), value) : null;
+}
+
+function linkedNotes(op, label, ids) {
+  if (!ids.length) return null;
+  const notes = op.research.filter(note => ids.includes(note.id));
+  return el("details", "trust-details", el("summary", "", `${t(label)} · ${notes.length}`),
+    notes.map(note => el("div", "source-block", el("strong", "", `${note.id} · ${t(researchConfidence[note.confidence])}`),
+      el("p", "", note.assertion), el("small", "", [note.source, dateLabel(note.observedOn)].filter(Boolean).join(" · ")))));
+}
+
+function renderHypotheses(op) {
+  return el("section", "decision-section", el("div", "panel-toolbar",
+    el("h2", "", t("Opportunity hypotheses")), button(t("Add hypothesis"), () => editHypothesis(op))),
+  el("p", "muted section-note", t("Keep interpretations separate from research notes and record what could change your mind.")),
+  list(op.decision.hypotheses.map(entry => {
+    const state = hypothesisState(op, entry);
+    const conflict = entry.supportIds.length > 0 && entry.counterIds.length > 0;
+    return record(entry.statement, el("div", "tag-list", tag(t(hypothesisConclusions[state] ?? "Sources disagree"), conflict ? "gap" : "pending"),
+      conflict && state !== "conflict" ? tag(t("Sources disagree"), "gap") : null,
+      tag(`${t("Confidence estimate")} · ${t(hypothesisConfidence[entry.confidence])}`)),
+    button(t("Edit hypothesis"), () => editHypothesis(op, entry)),
+    labelled("Unknown information", entry.unknowns), labelled("Next verification action", entry.nextAction),
+    !entry.nextAction && !entry.reviewedOn ? el("p", "muted", t("Verification action needed.")) : null,
+    entry.reviewedOn ? labelled("Source review rationale", `${entry.resolution} · ${dateLabel(entry.reviewedOn)}`) : null,
+    linkedNotes(op, "Supporting notes", entry.supportIds), linkedNotes(op, "Contradictory notes", entry.counterIds));
+  }), t("No hypotheses recorded.")));
+}
+
+function editHypothesis(op, entry) {
+  const sourceFields = el("fieldset", "checklist", el("legend", "", t("Source positions")),
+    op.research.length ? op.research.map(note => field("stance-" + note.id, `${note.assertion} · ${note.id}`,
+      entry?.supportIds.includes(note.id) ? "support" : entry?.counterIds.includes(note.id) ? "counter" : "none",
+      { choices: { none: "Unlinked", support: "Supports hypothesis", counter: "Contradicts hypothesis" } }))
+      : el("p", "muted", t("Add dated research notes to link sources.")));
+  openEditor(t(entry ? "Edit hypothesis" : "Add hypothesis"),
+    t("A reviewed conclusion needs a documented source on its side and a rationale that addresses counterpoints."), [
+      field("statement", t("Hypothesis statement"), entry?.statement, { type: "textarea" }),
+      sourceFields,
+      field("unknowns", t("Unknown information"), entry?.unknowns, { type: "textarea", required: false }),
+      field("nextAction", t("Next verification action"), entry?.nextAction, { required: false }),
+      field("confidence", t("Confidence estimate"), entry?.confidence ?? "unknown", { choices: hypothesisConfidence }),
+      field("conclusion", t("Interpretation status"), entry?.conclusion ?? "open", { choices: hypothesisConclusions }),
+      field("resolution", t("Source review rationale"), entry?.resolution, { type: "textarea", required: false }),
+      check("reviewed", t("I reviewed the source positions and this conclusion")),
+    ], (draft, values) => {
+      const { statement, unknowns, nextAction, confidence, conclusion, resolution, reviewed } = values;
+      const closed = conclusion !== "open";
+      if (closed && !reviewed) throw new Error(t("Confirm your source review before recording a conclusion."));
+      upsert(findOpportunity(draft, op.id).decision.hypotheses, {
+        id: entry?.id ?? makeId("hypothesis"), statement, unknowns, nextAction, confidence, conclusion,
+        resolution: closed ? resolution : "", reviewedOn: closed ? today() : null,
+        supportIds: op.research.filter(note => values["stance-" + note.id] === "support").map(note => note.id),
+        counterIds: op.research.filter(note => values["stance-" + note.id] === "counter").map(note => note.id),
+      });
+    });
 }
 
 function renderMapping(op) {
@@ -340,8 +402,111 @@ function renderMapping(op) {
         mapping ? el("p", "", mapping.rationale) : null,
         mapping?.confirmation ? el("p", "", el("strong", "", t("Candidate confirmation") + " · "), mapping.confirmation) : null,
         row.linked.map(item => el("div", "source-block", el("strong", "", `${item.id} · ${item.title}`),
-          el("p", "", item.claim), el("small", "", `${item.source} · ${reviewLabel(item.review)}`))));
+          el("p", "", item.claim), el("small", "", `${item.source} · ${reviewLabel(item.review)}`))),
+        renderInterview(op, row));
     }), t("No requirements captured.")));
+}
+
+function interviewFor(op, requirementId) {
+  return op.decision.interviews.find(item => item.requirementId === requirementId);
+}
+
+function renderInterview(op, row) {
+  const interview = interviewFor(op, row.requirement.id);
+  if (!interview && row.eligible) return null;
+  const next = nextInterviewQuestion(interview);
+  const stale = interview && interview.requirementText !== row.requirement.text;
+  return el("details", "trust-details", el("summary", "", t("Capability interview")),
+    el("p", "muted", t(stale ? "The requirement changed. Revisit the answers before using them." : interviewOpeners[row.kind])),
+    interview && !stale && next ? labelled("Next interview question", t(next)) : null,
+    interview?.evidenceId ? labelled("Staged evidence", interview.evidenceId) : null,
+    el("div", "panel-toolbar",
+      button(t(interview ? "Continue interview" : "Start interview"), () => editInterview(op, row, interview)),
+      interview && !stale && !next && !interview.evidenceId
+        ? button(t("Stage pending evidence"), () => stageInterview(op, row, interview)) : null));
+}
+
+function editInterview(op, row, interview) {
+  const stale = interview && interview.requirementText !== row.requirement.text;
+  openEditor(t("Capability interview"), row.requirement.text + " · " +
+    t(stale ? "The requirement changed. Revisit the answers before using them." : interviewOpeners[row.kind]), [
+    ...Object.entries(interviewQuestions).map(([key, prompt]) => field(key, t(prompt), interview?.[key],
+      { type: key === "source" || key === "capability" ? "text" : "textarea", required: false })),
+    stale ? check("revisited", t("I revisited these answers for the revised requirement")) : null,
+  ].filter(Boolean), (draft, { revisited, ...answers }) => {
+    if (stale && !revisited) throw new Error(t("Confirm the revised requirement before continuing."));
+    upsert(findOpportunity(draft, op.id).decision.interviews, {
+      requirementId: row.requirement.id, requirementText: row.requirement.text, ...answers, evidenceId: interview?.evidenceId ?? null,
+    }, "requirementId");
+  });
+}
+
+function stageInterview(op, row, interview) {
+  openEditor(t("Stage pending evidence"), t("Check the wording against your answers. This creates a private evidence draft for separate verification."), [
+    field("title", t("Evidence title"), interview.capability),
+    field("claim", t("Candidate claim"), [interview.action, interview.result, interview.limits].join("\n\n"), { type: "textarea" }),
+    field("language", t("Source language"), op.language === "zh-CN" ? "zh-CN" : "en", { choices: languages }),
+    check("confirmed", t("I want to save this as pending evidence")),
+  ], (draft, { confirmed, ...fields }) => {
+    if (!confirmed) throw new Error(t("Confirm that you want to stage this evidence."));
+    const target = findOpportunity(draft, op.id);
+    stageInterviewEvidence(draft, target, interviewFor(target, row.requirement.id), { id: makeId("ev"), ...fields });
+  });
+}
+
+function renderFit(op) {
+  const rows = candidateFitRows(model, op);
+  const employer = coverage(mappingRows(model, op));
+  const summary = candidateFitSummary(rows);
+  const colors = { meets: "direct", fails: "gap", unknown: "pending" };
+  return el("section", "view-section",
+    el("div", "panel-toolbar", el("h2", "", t("Candidate fit")), button(t("Add career priority"), () => editPriority())),
+    el("p", "muted section-note", t("Priorities are shared across opportunities. Assess each role against your own threshold.")),
+    el("div", "source-block", labelled("Employer requirements", t("{covered} / {total} verified", employer)),
+      rows.length ? labelled("Candidate priorities", t("{evaluated} / {total} assessed", summary)) : null,
+      el("p", "", rows.some(row => row.priority.level === "must")
+        ? t("Hard constraints · {blocker} unmet · {unresolved} unresolved", summary)
+        : t("No hard constraints recorded."))),
+    list(rows.map(({ priority, assessment, outcome }) => record(priority.title,
+      el("div", "tag-list", tag(t(priorityLevels[priority.level])), tag(t(fitOutcomes[outcome]), colors[outcome])),
+      el("div", "record-actions", button(t("Edit priority"), () => editPriority(priority), "text-button"),
+        button(t("Assess priority"), () => editFit(op, priority, assessment))),
+      labelled("What would satisfy it?", priority.threshold),
+      labelled(outcome === "unknown" ? "Notes to verify" : "Fit rationale", assessment?.rationale),
+      labelled("Trade-off", assessment?.tradeOff), labelled("Next verification action", assessment?.nextAction),
+      outcome === "unknown" && !assessment?.nextAction ? el("p", "muted", t("Verification action needed.")) : null,
+      assessment?.reviewedOn ? labelled("Source checked on", dateLabel(assessment.reviewedOn)) : null,
+      linkedNotes(op, "Sources", assessment?.researchIds ?? []))), t("No career priorities yet.")));
+}
+
+function editPriority(priority) {
+  openEditor(t(priority ? "Edit priority" : "Add career priority"),
+    t("Describe a condition you can check. Changing a priority reopens its assessments across opportunities."), [
+      field("title", t("Career priority"), priority?.title),
+      field("threshold", t("What would satisfy it?"), priority?.threshold, { type: "textarea" }),
+      field("level", t("Importance"), priority?.level ?? "high", { choices: priorityLevels }),
+    ], (draft, fields) => upsert(draft.priorities, { id: priority?.id ?? makeId("priority"), ...fields }));
+}
+
+function editFit(op, priority, assessment) {
+  const choices = el("fieldset", "checklist", el("legend", "", t("Link research notes")),
+    op.research.length ? op.research.map(note => check("fit-source", `${note.assertion} · ${note.id}`,
+      assessment?.researchIds.includes(note.id), note.id)) : el("p", "muted", t("Add dated research notes to link sources.")));
+  openEditor(t("Assess priority"), priority.title + " · " +
+    t("Use Unknown when evidence is missing or conflicting. A fixed decision needs a documented source and your rationale."), [
+      field("outcome", t("Candidate fit outcome"), assessment?.outcome ?? "unknown", { choices: fitOutcomes }),
+      choices,
+      field("rationale", t("Fit rationale"), assessment?.rationale, { type: "textarea", required: false }),
+      field("tradeOff", t("Trade-off"), assessment?.tradeOff, { type: "textarea", required: false }),
+      field("nextAction", t("Next verification action"), assessment?.nextAction, { required: false }),
+      check("reviewed", t("I checked the source against my stated priority")),
+    ], (draft, { outcome, rationale, tradeOff, nextAction, reviewed }, formData) => {
+      if (outcome !== "unknown" && !reviewed) throw new Error(t("Confirm your source review before recording a conclusion."));
+      upsert(findOpportunity(draft, op.id).decision.fit, {
+        priorityId: priority.id, outcome, rationale, tradeOff, nextAction,
+        researchIds: formData.getAll("fit-source"), reviewedOn: outcome === "unknown" ? null : today(),
+      }, "priorityId");
+    });
 }
 
 function renderMaterials(op) {
@@ -608,11 +773,13 @@ function editRequirement(op, requirement) {
 
 function editMapping(op, row) {
   const existing = row.mapping;
+  const staged = interviewFor(op, row.requirement.id)?.evidenceId;
+  const suggest = Boolean(staged && (!existing || existing.kind === "missing"));
   const checklist = el("fieldset", "checklist", el("legend", "", t("Linked evidence")),
     model.evidence.length ? model.evidence.map(item => check("evidenceIds", `${item.title} · ${reviewLabel(item.review)}`,
-      existing?.evidenceIds.includes(item.id), item.id)) : el("p", "", t("Add items in the evidence library first.")));
+      existing?.evidenceIds.includes(item.id) || (suggest && staged === item.id), item.id)) : el("p", "", t("Add items in the evidence library first.")));
   openEditor(t("Review mapping"), row.requirement.text + " · " + t("Confirm again when saving a verified mapping."), [
-    field("kind", t("Match type"), row.kind, { choices: matchLabels }),
+    field("kind", t("Match type"), suggest ? "latent" : row.kind, { choices: matchLabels }),
     checklist,
     field("rationale", t("Why it matches, or what remains unknown"), existing?.rationale, { type: "textarea" }),
     field("confirmation", t("Candidate confirmation and limits"), existing?.confirmation, { type: "textarea", required: false }),
