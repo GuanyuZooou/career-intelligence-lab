@@ -1,5 +1,7 @@
 # Cross-industry discovery evaluation protocol
 
+English · [简体中文](../zh-CN/cross-industry-protocol.md)
+
 This is a prospective protocol. The project has a synthetic workflow demonstration and no measured real-world effect. Keep actual enquiries, candidate evidence, compensation records and result rows outside the repository. Publish only independently synthetic examples or disclosure-approved aggregates.
 
 ## Paired discovery run

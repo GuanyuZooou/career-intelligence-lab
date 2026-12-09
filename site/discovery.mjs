@@ -2,7 +2,7 @@ import { mappingRows, validateWorkspace } from "./core.mjs";
 import { hasOperations } from "./operations.mjs";
 import { assert, choice, date, string } from "./validation.mjs";
 
-export const gateLabels = { met: "Demo gate met", unmet: "Demo gate unmet", unknown: "Demo gate unconfirmed" };
+export const gateLabels = { met: "Requirement met", unmet: "Requirement not met", unknown: "Still to check" };
 export const valuationSources = { employer: "Employer-published pay", benchmark: "Third-party benchmark", scenario: "Illustrative assumptions" };
 export const scenarioFields = { base: "Annual base pay", bonus: "Annual bonus", living: "Annual living costs", training: "One-off learning cost",
   deductions: "Annual taxes and deductions", hours: "Work hours per week" };

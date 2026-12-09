@@ -22,7 +22,7 @@ function render() {
   caption.textContent = t("Discovery results for the synthetic case");
   const head = table.createTHead().insertRow();
   cell(head, t("Opportunity"), true, "col");
-  for (const [label, key] of [["Discipline search", "foundByDegree"], ["Capability search", "foundByCapability"]]) {
+  for (const [label, key] of [["Search by subject", "foundByDegree"], ["Search by skills", "foundByCapability"]]) {
     const heading = cell(head, t(label), true, "col");
     const count = document.createElement("span");
     count.className = "discovery-count";

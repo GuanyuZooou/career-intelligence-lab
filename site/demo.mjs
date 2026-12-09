@@ -10,7 +10,14 @@ fetch(new URL("repository.json", import.meta.url)).then(response => {
   return response.json();
 }).then(({ repo }) => {
   if (/^[A-Za-z\d-]+\/[\w.-]+$/.test(repo ?? "")) {
-    for (const link of repoLinks) link.href = `https://github.com/${repo}${link.dataset.repoPath ?? ""}`;
+    const setLinks = () => {
+      for (const link of repoLinks) {
+        const path = language === "zh-CN" ? link.dataset.repoPathZh ?? link.dataset.repoPath : link.dataset.repoPath;
+        link.href = `https://github.com/${repo}${path ?? ""}`;
+      }
+    };
+    setLinks();
+    document.addEventListener("career-language-change", setLinks);
     if (document.querySelector("#published-source")) {
       document.querySelector("#published-source").hidden = false;
       document.querySelector("#local-source").hidden = true;
@@ -97,7 +104,7 @@ async function setupDemo() {
     fixture = validateWorkspace(await response.json());
     if (fixture.mode !== "synthetic") throw new Error("Only synthetic cases are available here");
   } catch {
-    const error = () => { detail.textContent = t("Unable to load the synthetic case. Reload the page to try again."); };
+    const error = () => { detail.textContent = t("This example didn’t load. Reload the page to try again."); };
     error();
     document.addEventListener("career-language-change", error);
     return;

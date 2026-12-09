@@ -2,9 +2,27 @@
 
 English · [简体中文](zh-CN/product.md)
 
-## User and decision
+## Long-term purpose
 
-The initial user is a doctoral researcher moving into industry or applied research. They need to decide which opportunity merits time, which work supports an application, and what still needs checking. The workflow also applies to engineers and other skilled candidates.
+Career Intelligence Lab supports people through career research and the decisions that follow. Its initial audience includes doctoral researchers moving into industry or applied research, engineers and other candidates who have useful experience but are unsure which roles fit or how to show what they can do.
+
+## Questions the product helps answer
+
+| User need | What the workspace helps them do |
+| --- | --- |
+| Understand what I can offer | Record what I did, what changed and where to check it |
+| Explore opportunities | Find leads and learn what a role, team and employer actually ask for |
+| Decide where to invest time | Compare demands, costs, personal priorities and unknowns |
+| Get ready to act | Prepare applications, interviews, follow-ups and things to practise |
+| Learn from what happens | Capture feedback and change the next decision or draft |
+
+## Featured case and research boundaries
+
+Cross-industry exploration is one way to answer the opportunity question. The public case compares two searches on the same fictional postings and lets people check the supporting evidence and entry requirements. It demonstrates the workflow. The [research protocol](evaluation/cross-industry-protocol.md) defines a future test on real vacancies. The [research journal](../site/journal.html) documents the question, approach, limits and creator contribution.
+
+The public homepage starts with a person making a decision and gives visitors a choice of where to begin. Demos use fictional records. The private workspace, formal classifications, data contract and methods are available for people who need those details.
+
+## Technical acceptance
 
 | Workflow | MVP acceptance |
 | --- | --- |
@@ -24,7 +42,7 @@ Coverage counts reviewed requirements with verified evidence. A separate draft c
 
 The evidence trust upgrade and its review gates follow the [friction register](research/friction-register.md). Phase 1 establishes evidence trust. Phase 2 extends opportunity interpretation, capability discovery and candidate-side fit. Phase 3 adds signal lifecycle, communications, application rules, assets, planning and retrospectives. Cross-industry discovery extends the same evidence model and compares discovery, entry gates, illustrative scenarios and next actions in the public case. Stage-specific acceptance and research priorities are in the [workflow evaluation protocol](evaluation/application-workflow-cases.md) and [cross-industry design](research/cross-industry-discovery.md).
 
-1. **Runnable baseline.** Bilingual public demo and onboarding, local workbench, three Agent Skills and bidirectional synthetic tests. Provide market templates for UK, US and mainland China. Use user-entered or agent-proposed translations with candidate verification.
+1. **Runnable baseline.** Bilingual public demos and onboarding, local workbench, four Agent Skills and bidirectional synthetic tests. Provide market templates for UK, US and mainland China. Use user-entered or agent-proposed translations with candidate verification.
 2. **Private pilot.** Use a small real opportunity set with explicit data access. Check source accuracy, coverage, false gap decisions, traceability after rewriting and review time. In a separate opt-in study, collect usability feedback on synthetic tasks only.
 3. **Reusable release.** Test additional skill hosts and employment contexts. Prioritise source connectors, JSON Resume export or offline model integration only where pilots identify recurring work.
 

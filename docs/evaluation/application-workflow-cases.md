@@ -1,5 +1,7 @@
 # Workflow cases and measurement protocol
 
+English · [简体中文](../zh-CN/application-workflow-cases.md)
+
 This protocol is for prospective runs. The founder field study is one person over time. Historical effort, ages, frequencies and outcomes that were not recorded remain **unknown**. Keep actual observations in the private workspace or a private study log. Publish only synthetic fixtures and consented aggregates. Automated checks validate rules and provide no evidence of time savings or hiring outcomes.
 
 ## Metric definitions
