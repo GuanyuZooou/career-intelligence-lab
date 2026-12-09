@@ -5,12 +5,12 @@ import { applicationDisposition, compareScenario, gateLabels, projectInvestment,
 import { language, t } from "./i18n.mjs";
 
 const steps = [
-  ["Capabilities", "Choose documented capabilities", "Select the evidence you would start the search with. Your choices change which roles surface in the next step."],
-  ["Discover", "Compare two ways to search", "Both searches use the same four fictional job descriptions. The subject search uses the advertised discipline. The capability search requires a reviewed evidence link to an actual requirement."],
-  ["Evidence", "Read the evidence chain", "Open an original requirement to see its evidence, reasoning, limits and next action. Eligibility is recorded separately."],
-  ["Compare", "Compare career paths", "Change the assumptions and see the trade-offs. All amounts are fictional GBP scenarios; blanks remain unknown."],
-  ["Invest", "Test a skill investment", "Try a project that could fill an evidence gap across several roles. Keep domain knowledge and employer entry rules visible."],
-  ["Act", "Turn the research into a plan", "See a suggested next step and prepare an application or a learning plan grounded in the same evidence."],
+  ["Your work", "Start with work you can show", "Pick the pieces of Lin’s work you want to search with. Changing your choices changes which roles you find."],
+  ["Find roles", "Which roles turn up?", "Both searches use the same four fictional vacancies. One looks at the named discipline. The other looks at requirements that Lin’s work can support."],
+  ["Check fit", "What could Lin show this employer?", "Open a requirement to see the original wording, what Lin’s work supports and what still needs checking. The employer’s entry requirements are shown separately."],
+  ["Compare", "Compare what matters to you", "Change the example pay, costs or hours to see what matters for your decision. Amounts are fictional and in pounds. Leave a value blank if you don’t know it."],
+  ["What to learn", "What’s worth learning next?", "Try one small project and see which roles it could help with. Check what you would still need to learn or show."],
+  ["Your plan", "Choose what to do next", "Decide whether to do more research, build a work sample or get ready to apply. See which examples are worth leading with."],
 ];
 const stepIds = ["capabilities", "discover", "evidence", "compare", "invest", "act"];
 const byId = id => document.getElementById(id);
@@ -129,14 +129,14 @@ function showDiscovery() {
   method.href = "journal.html#method";
   return node("div", "case-stack",
     node("p", "case-note", t("{degree} by discipline · {capability} by selected capabilities", counts)),
-    table([t("Opportunity"), t("Discipline search"), t("Capability search"), t("Employer gate")],
+    table([t("Opportunity"), t("Search by subject"), t("Search by skills"), t("Entry requirement")],
       records.map(({ role, op, supported, foundByDegree, foundByCapability }) => [
         node("div", "", button(op.title, () => { focusedRole = role.id; go(2); }, "text-button role-link"), node("small", "muted", role.sector)),
         t(foundByDegree ? "Found" : "Outside this search"),
-        foundByCapability ? t("{count} reviewed links", { count: supported.length }) : t("No selected evidence"),
+        foundByCapability ? t("{count} requirements supported", { count: supported.length }) : t("No selected evidence"),
         gateTag(role.gate.state),
       ])),
-    node("p", "muted", t("A surfaced role is a lead to investigate. The employer gate and evidence gaps still apply.")), method);
+    node("p", "muted", t("Finding a role gives you a reason to look closer. You still need to check the entry requirements and missing evidence.")), method);
 }
 
 function rolePicker() {
@@ -163,10 +163,12 @@ function showEvidence() {
       const evidence = linked.length ? node("ul", "evidence-links", ...linked.map(item => node("li", "",
         node("strong", "", `${item.id} · ${item.title}`), node("p", "", item.claim), node("small", "muted", item.source)))) :
         t("No evidence linked");
+      const original = node("span", "", detail.original);
+      original.lang = "en";
       const chain = node("details", "evidence-chain", node("summary", "", node("span", "", requirement.text), tag(t(matchLabels[kind]), kind)),
-        facts([[t("Original requirement"), language === "en" ? requirement.text : detail.original],
+        facts([[t("Original requirement"), original],
           [t("Source"), detail.source], [t("Evidence ID and supporting work"), evidence],
-          [t("Reasoning"), mapping.rationale], [t("Evidence limitations"), detail.limits], [t("Next action"), detail.next]]),
+          [t("Why it might count"), mapping.rationale], [t("Where this evidence stops"), detail.limits], [t("Next action"), detail.next]]),
         node("p", "muted chain-status", t(eligible ? "Verified for drafts" : kind === "gap" ? "Gap confirmed by candidate" : kind === "latent" ? "Candidate review pending" : "Evidence needed")));
       chain.open = roleOpen.has(requirement.id);
       chain.addEventListener("toggle", () => { if (chain.open) roleOpen.add(requirement.id); else roleOpen.delete(requirement.id); });

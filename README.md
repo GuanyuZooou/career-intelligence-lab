@@ -2,9 +2,13 @@
 
 English · [简体中文](README.zh-CN.md)
 
-An open-source, local-first career research workspace for researchers and engineers. Investigate opportunities, trace job requirements to real evidence, and prepare reviewed applications in English or Simplified Chinese.
+Career Intelligence Lab helps researchers, engineers and other candidates understand what they can offer, find out more about roles and employers, and decide where to spend their time. It is an open-source workspace that runs on your computer in English and Simplified Chinese. Use the same evidence to prepare applications, organise follow-ups and learn from what happens.
 
-[Try the public demo](https://guanyuzooou.github.io/career-intelligence-lab/?lang=en)
+## Choose where to start
+
+- **See how evidence helps.** Follow a fictional candidate and check what her work supports for one role. [Try an example](https://guanyuzooou.github.io/career-intelligence-lab/?lang=en#demo)
+- **Explore an unfamiliar direction.** The cross-industry case compares two searches and helps you consider entry requirements, costs and skills. [Try the cross-industry case](https://guanyuzooou.github.io/career-intelligence-lab/explore.html?lang=en)
+- **Use it for your own search.** Start with a fictional file, then make a separate local file when you are ready. [Getting started](https://guanyuzooou.github.io/career-intelligence-lab/guide.html?lang=en#quickstart)
 
 ## Quickstart
 
@@ -16,7 +20,7 @@ npm start
 
 Open the public demo and local workspace URLs printed in the terminal. A new temporary file holds the synthetic candidate for each run. In the header, choose **English** or **简体中文**. The browser remembers this preference across pages on the same origin.
 
-On the public homepage, open **Try the guided case**. Select documented capabilities, compare discovery results across four fictional roles, inspect evidence and entry requirements, then turn the comparison into actions. The original workspace preview still walks through a lead, competing actions and an application rule check. In the local **Pipeline**, reschedule one of the sample actions or open a role to inspect its evidence and materials. For the Chinese-source workspace, run:
+Try one task in the local example. Check a role’s requirements against the candidate’s work, reschedule an overlapping action in **Pipeline**, or review a draft in **Materials**. To practise with Chinese source records and create an English draft, run the following command and select English in Materials. The default English source example also supports a Chinese draft.
 
 ```sh
 npm start -- --source-language zh-CN
@@ -66,5 +70,6 @@ Example: “Use `$career-evidence` with the authorized synthetic JSON. Review th
 - [Phase 2 review and design](docs/research/phase-2.md)
 - [Phase 3 workflows and acceptance](docs/research/phase-3.md)
 - [Cross-industry discovery audit and design](docs/research/cross-industry-discovery.md) and [prospective evaluation protocol](docs/evaluation/cross-industry-protocol.md)
+- [A practical guide to presenting public projects](docs/public-project-presentation.md)
 
 Run `npm test` for the synthetic acceptance cases and `npm run build` for the static Pages artifact. Code and project documentation use the [MIT license](LICENSE).

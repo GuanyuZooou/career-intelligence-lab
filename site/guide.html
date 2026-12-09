@@ -4,48 +4,48 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Run Career Intelligence Lab locally and install its agent skills.">
+  <meta name="description" content="Try a fictional case, then set up a private workspace for your own career search.">
   <title>Quickstart · Career Intelligence Lab</title>
   <link rel="icon" href="favicon.png">
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="demo.mjs"></script>
 </head>
 <body>
+  <a class="skip-link" href="#main" data-i18n>Skip to content</a>
   <header class="topbar"><div class="shell nav">
     <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Career Intelligence Lab</a>
     <div class="nav-tools">
-      <a href="explore.html" data-i18n>Career explorer</a>
+      <a href="./#demo" data-i18n>Try an example</a>
       <label><span class="visually-hidden" data-i18n>Interface language</span><select id="ui-language">
         <option value="en" lang="en">English</option><option value="zh-CN" lang="zh-CN">简体中文</option>
       </select></label>
     </div>
   </div></header>
-  <main class="guide shell">
-    <p class="eyebrow" data-i18n>Technical guide</p>
-    <h1 data-i18n>Run the lab locally.</h1>
-    <p data-i18n>Run the workspace with Node.js 22 or newer. The app needs no package installation, server account or model key.</p>
-    <h2 id="quickstart" data-i18n>Try the synthetic workspace</h2>
-    <p data-i18n>Open a terminal in the project folder, run the command below and open the printed workspace URL. The synthetic file is created in a new temporary directory each time.</p>
+  <main class="guide shell" id="main">
+    <h1 data-i18n>Make it your workspace.</h1>
+    <p data-i18n>Start with the example or open a local file for your own search. All you need to run the app is a copy of this project and Node.js 22 or newer.</p>
+    <p><a href="./#demo" data-i18n>Try the browser example first</a> · <a href="#github" data-repo-link data-i18n>Get the project from GitHub</a></p>
+    <h2 id="quickstart" data-i18n>Practise with fictional records</h2>
+    <p data-i18n>Open a terminal in the project folder, run the command below, then open the workspace address it prints. Each run creates a fresh, temporary example file.</p>
     <pre><code>npm start</code></pre>
-    <p data-i18n>In Pipeline, move one of the two overlapping actions. Open the advertised opportunity to see its dated history. In Materials, prepare a reviewed draft and check the employer’s instructions.</p>
-    <h2 id="workspace" data-i18n>Create your private workspace</h2>
-    <p data-i18n>Create a folder outside the public repository and outside any cloud-sync location if you want the file kept only on your machine. Replace the example path with an absolute path inside that folder.</p>
+    <p data-i18n>Pick a role and check one requirement against the example candidate’s work. Then try moving an overlapping action in Pipeline or reviewing a draft in Materials.</p>
+    <h2 id="workspace" data-i18n>Start with your own records</h2>
+    <p data-i18n>Choose a folder outside the public project. For device-only storage, use a folder that does not sync. Replace the example below with the full path to your file.</p>
     <pre><code>node tools/career.mjs init --data "/your/private/career.json"
 node tools/career.mjs serve --data "/your/private/career.json"</code></pre>
-    <ol>
-      <li data-i18n>Build your evidence library from concrete claims that link to source excerpts, artifact paths or documents.</li>
-      <li data-i18n>Record an advertised role or inferred lead with dated public sources. Copy individual JD requirements into the matching view.</li>
-      <li data-i18n>Verify candidate evidence and each mapping. Use Evidence Missing until you can verify a real gap or support the claim.</li>
-      <li data-i18n>Set application limits and referee requirements in Materials. Share only the checked Markdown or plain-text copy and keep evidence notes private.</li>
-    </ol>
+    <p data-i18n>Start with one piece of work you can show and one role you want to understand. Record what you did and where you can check it. Keep the employer’s wording and the date you found it. If you cannot tell whether you have the experience yet, leave it as Evidence Missing while you look for a source.</p>
+    <h2 id="prepare" data-i18n>Prepare an application or interview</h2>
+    <p data-i18n>Choose examples you can explain and check which requirements they support. Use Materials to make a draft, review differences and check the employer’s limits or referee requirements. The shareable copy keeps internal sources and review notes out.</p>
+    <h2 id="reflect" data-i18n>Learn from what happens</h2>
+    <p data-i18n>In Feedback, record what someone actually said or what you observed, and choose one change for next time. Leave missing information unknown, even when you think you know why an application did not progress.</p>
     <h2 id="languages" data-i18n>Set your language and market</h2>
-    <p data-i18n>Use the header to switch the interface language. In the workspace, open Settings to choose the source default, report language, document language and target market independently.</p>
+    <p data-i18n>Switch the interface language in the header. In workspace Settings, choose the language of your records, reports and drafts separately from the hiring market.</p>
     <p data-i18n>For Chinese-source practice, run the command below. The synthetic evidence includes parallel wording to try both translation directions.</p>
     <pre><code>npm start -- --source-language zh-CN</code></pre>
-    <p data-i18n>Save the original claim and source before adding translated wording. Check scope, ownership and any numbers against the original before marking the translation verified.</p>
+    <p data-i18n>Keep the original wording and source. Before approving a translation, check what the original says about your part in the work, its scope and any numbers.</p>
     <p data-i18n>Recruitment conventions depend on the employer. Choose a market template, then follow the actual advert’s instructions.</p>
-    <h2 id="skills" data-i18n>Install Agent Skills</h2>
-    <p data-i18n>Open the repository in Codex to discover its skills. For a private workspace, copy the complete skill folders from .agents/skills/ into the private workspace’s .agents/skills/. Give the agent the authorised data path and a read-only path to the CLI.</p>
+    <h2 id="skills" data-i18n>Get help from Codex</h2>
+    <p data-i18n>Codex can help with a specific research or application task. Open this project in Codex to find its skills. To use them from a private workspace, copy the full folders from .agents/skills/ into the private workspace’s .agents/skills/. Tell Codex which file it may read and give it a read-only path to the CLI.</p>
     <ul>
       <li><code>$career-research</code> <span data-i18n>finds public roles and inferred opportunities, and records dated sources.</span></li>
       <li><code>$career-evidence</code> <span data-i18n>inventories experience, maps requirements and prepares verification questions.</span></li>
@@ -55,14 +55,14 @@ node tools/career.mjs serve --data "/your/private/career.json"</code></pre>
     <p data-i18n>Claude Code uses .claude/skills/ and slash commands. The documented format is compatible. Runtime testing in Claude Code remains pending.</p>
     <p><a href="https://agentskills.io/specification" data-i18n>Agent Skills specification</a> · <a href="https://code.claude.com/docs/en/skills" data-i18n>Claude Code skills</a></p>
     <h2 id="privacy" data-i18n>Privacy and data ownership</h2>
-    <p data-i18n>The public site loads bundled synthetic cases. The local app uses one JSON file and a loopback service, with no telemetry or model integration.</p>
-    <p data-i18n>An agent backed by a cloud model may send the local content it reads to its provider. Review its access, model settings, backups and folder sync before using real records.</p>
+    <p data-i18n>The public examples use fictional data. The workspace runs on your computer, saves to a JSON file and sends no telemetry.</p>
+    <p data-i18n>If you ask a cloud-based agent to read that file, it may send the content to its model provider. Choose which files to share and check your sync and backup settings before adding private records.</p>
     <h2 id="usability" data-i18n>Usability feedback</h2>
     <p data-i18n>Future usability studies will be opt-in and use synthetic tasks. Participants will review a minimal payload before sharing it. Career records and application outcomes stay outside usability studies.</p>
     <h2 id="github" data-i18n>GitHub and implementation notes</h2>
     <p data-i18n>The source tree contains the data contract, product requirements, research notes, test cases and deployment instructions.</p>
     <p id="local-source" data-i18n>In a local checkout, see README.md and docs/. A Pages build uses the configured GitHub repository for source links.</p>
-    <p id="published-source" hidden><a data-repo-link data-i18n>Project GitHub repository</a> · <a data-repo-link data-repo-path="/tree/HEAD/docs" data-i18n>Product and engineering documentation</a> · <a data-repo-link data-repo-path="/tree/HEAD/docs/zh-CN" data-i18n>Documentation in Chinese</a></p>
+    <p id="published-source" hidden><a data-repo-link data-i18n>Project GitHub repository</a> · <a data-repo-link data-repo-path="/tree/HEAD/docs" data-repo-path-zh="/tree/HEAD/docs/zh-CN" data-i18n>Product and engineering documentation</a></p>
     <p><a href="https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site" data-i18n>GitHub Pages configuration guide</a></p>
   </main>
 </body>

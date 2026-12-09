@@ -6,7 +6,7 @@ English · [简体中文](zh-CN/i18n-and-usability.md)
 
 | Choice | Storage | Effect |
 | --- | --- | --- |
-| Interface | Browser storage on the current origin. A shared URL can use `?lang=zh-CN` or `?lang=en` | Localises the public site, quickstart, workbench, controls and accessible names. Switching preserves the selected demo requirement |
+| Interface | Browser storage on the current origin. A shared URL can use `?lang=zh-CN` or `?lang=en` | Localises the public site, quickstart, workbench, controls and accessible names. In the public demos, switching preserves the current page, selections and scenario inputs. Public research and documentation links follow the interface language |
 | Source | Workspace default and original record tags | Labels new evidence, opportunity JDs and research notes. Existing authored text stays in its recorded language |
 | Analysis report | Workspace setting | Localises the Markdown report and analytical labels. Verified alternate findings are used with the original excerpts available for review |
 | Application | Workspace default with a per-draft override | Determines claim language and Markdown headings. Each saved version retains its choices and source wording |
