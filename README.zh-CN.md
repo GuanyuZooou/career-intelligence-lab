@@ -16,7 +16,7 @@ npm start
 
 打开终端打印的两个 URL。一个是公开站点的本地预览，另一个是合成工作台。合成工作台每次启动都会生成一份独立的临时 JSON，终端会打印文件路径。
 
-公开首页可体验机会线索、任务冲突和提交规则。打开本地「申请进度」可调整两项时间冲突的合成行动，再打开「热系统工程师」查看机会历史、岗位要求与证据匹配，或在「申请材料」中检查雇主规则。
+从公开首页打开「体验跨行业案例」，可选取有证据的能力，在四个合成岗位中比较搜索策略，查看证据与准入，最后形成行动方案。原有工作台预览继续展示线索、任务冲突和提交规则。打开本地「申请进度」可调整两项时间冲突的合成行动，再打开「热系统工程师」查看机会历史、证据匹配或申请规则。
 
 顶部可切换 **English / 简体中文**，选择在站点和指南之间保留。工作台「设置」独立控制默认来源语言、分析报告语言、申请材料语言和目标市场。练习中文经历生成英文草稿时，运行 `npm start -- --source-language zh-CN`，打开「热系统工程师」的材料页，选择英文材料。反向练习可用默认英文档案生成中文版本。个人档案中的新译文需对照原文核实后方可用于生成草稿。
 
@@ -67,6 +67,7 @@ macOS 或 Linux 可以在不参与同步的目录中创建文件，例如 `mkdir
 - [第一阶段中文审查指南](docs/zh-CN/phase-1.md)
 - [第二阶段中文审查指南](docs/zh-CN/phase-2.md)
 - [第三阶段中文验收说明](docs/zh-CN/phase-3.md)
+- [跨行业探索与公开案例](docs/zh-CN/cross-industry-discovery.md)及[前瞻性研究协议](docs/evaluation/cross-industry-protocol.md)
 - [证据回归用例](docs/evaluation/evidence-regression-cases.md)及[工作流测量定义](docs/evaluation/application-workflow-cases.md)
 
 运行 `npm test` 执行自动化测试。运行 `npm run build` 将公开内容写入 `dist/`。配置 GitHub Pages 后，仓库内的 Actions 工作流会为 `main` 构建和部署公开站点。

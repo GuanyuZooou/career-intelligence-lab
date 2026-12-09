@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 import { validateWorkspace } from "../site/core.mjs";
 import { localizeSyntheticCase } from "../site/case-localization.mjs";
 import { hasOperations } from "../site/operations.mjs";
+import { discoveryCase } from "../site/discovery-case.mjs";
 import { publicFiles } from "./public-files.mjs";
 
 const { values } = parseArgs({ options: { repo: { type: "string" } } });
@@ -23,7 +24,8 @@ const sample = validateWorkspace(JSON.parse(await readFile(new URL("case.json", 
 if (sample.mode !== "synthetic") throw new Error("Public build requires a synthetic case.");
 if (sample.opportunities.some(hasOperations)) throw new Error("Public case.json must omit workspace operations. Use the dedicated synthetic preview fixture.");
 localizeSyntheticCase(sample, "zh-CN");
+for (const language of ["en", "zh-CN"]) discoveryCase(language);
 await Promise.all(publicFiles.map(file => copyFile(new URL(file, site), new URL(file, output))));
 await writeFile(new URL("repository.json", output), JSON.stringify({ repo }) + "\n");
 await writeFile(new URL(".nojekyll", output), "");
-console.log("Published files staged in dist/ (public demo and guide only).");
+console.log("Published files staged in dist/ (public demos, journal and guide only).");

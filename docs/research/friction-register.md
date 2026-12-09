@@ -20,3 +20,5 @@ Baseline reviewed at `bda2fed`. The UI already supports bilingual evidence, oppo
 P1 provides evidence trust. P2 extends interpretation and fit. P3 delivers opportunity operations and the distinct `$career-strategy` workflow for cross-opportunity planning and retrospectives. Details and manual boundaries are in the [Phase 3 acceptance notes](phase-3.md).
 
 [Evidence acceptance cases](../evaluation/evidence-regression-cases.md) · [Workflow cases and metrics](../evaluation/application-workflow-cases.md)
+
+The [cross-industry audit](cross-industry-discovery.md) extends F01, F05 and F07–F12 with a distinct search-method hypothesis. Its trace matrix maps the new questions to C1–C7, the public case and prospective measurements. The existing material, evidence and privacy gates still apply.
