@@ -308,7 +308,7 @@ test("public build stages only named synthetic assets and rejects unexpected out
   cli("--repo", "example/career-lab");
   const dist = join(directory, "dist");
   const files = [".nojekyll", "case-localization.mjs", "case.json", "core.mjs", "decisions.mjs", "demo.mjs", "discovery-case.mjs", "discovery.mjs",
-    "explore.css", "explore.html", "explore.mjs", "favicon.png", "guide.html", "i18n.mjs", "index.html", "journal.html", "locale.mjs",
+    "explore.css", "explore.html", "explore.mjs", "favicon.png", "guide.html", "home-discovery.mjs", "i18n.mjs", "index.html", "journal.html", "locale.mjs",
     "operations-example.mjs", "operations.mjs", "repository.json", "styles.css", "trust.mjs", "validation.mjs", "zh-CN.mjs"];
   assert.deepEqual(readdirSync(dist).sort(), files);
   assert.equal(JSON.parse(readFileSync(join(dist, "repository.json"))).repo, "example/career-lab");

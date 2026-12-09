@@ -26,22 +26,32 @@
       <p class="eyebrow" data-i18n>Research journal</p>
       <h1 data-i18n>From degree-based search to capability-based career discovery</h1>
       <p class="lead" data-i18n>A synthetic case and a research protocol for testing how candidates discover work across industries.</p>
+      <div class="actions journal-actions"><a class="button primary" href="explore.html" data-i18n>Try the guided case</a>
+        <a class="button outline" href="guide.html#github" data-repo-link data-repo-path="/blob/HEAD/docs/evaluation/cross-industry-protocol.md" data-i18n>Full protocol in the repository</a></div>
+      <nav class="journal-index" aria-label="On this page" data-i18n-aria>
+        <a href="#method" data-i18n>Method</a><a href="#limits" data-i18n>Limitations and iteration</a><a href="#about" data-i18n>About the project</a>
+      </nav>
       <div class="journal-entry">
-        <h2 data-i18n>Field observation</h2>
+        <h2 data-i18n>Synthetic example</h2>
         <p data-i18n>In the fictional example, a materials researcher encounters a financial technology role whose job description asks for automation, verification and reviewable software changes.</p>
         <h2 data-i18n>Problem and hypothesis</h2>
         <p data-i18n>Searching by degree or familiar job title can miss work described in another industry’s language. We hypothesise that searches informed by verified project evidence can find more relevant openings in the same search window.</p>
-        <h2 data-i18n>Method</h2>
+        <h2 id="method" data-i18n>Method</h2>
         <p data-i18n>Compare discipline and title queries with capability queries using the same sources, dates, locations and review budget. Deduplicate advertisements, review original requirements against evidence IDs, and check hard eligibility separately.</p>
+        <p><a href="explore.html?step=discover#case-content" data-i18n>Open the example search comparison</a></p>
         <h2 data-i18n>Product response</h2>
         <p data-i18n>The guided case compares both searches on the same synthetic corpus. It exposes the evidence chain, separates entry requirements from transferable practice and connects planning assumptions to a concrete next action.</p>
         <h2 data-i18n>Validation plan</h2>
         <p data-i18n>Measure incremental relevant vacancies, false matches, eligibility errors, traceability and review time. Ask first-time visitors to explain why a role appeared, what still blocks an application and what the salary scenario can establish.</p>
-        <h2 data-i18n>Limitations and iteration</h2>
+        <h2 id="limits" data-i18n>Limitations and iteration</h2>
         <p data-i18n>These examples exercise the workflow. The search hypothesis remains untested in the field. A private pilot will record both missed roles and false positives before revising query templates or evidence rules.</p>
       </div>
-      <div class="actions"><a class="button primary" href="explore.html" data-i18n>Try the guided case</a>
-        <a class="button outline" href="guide.html#github" data-repo-link data-repo-path="/blob/HEAD/docs/evaluation/cross-industry-protocol.md" data-i18n>Full protocol in the repository</a></div>
+      <section id="about" class="journal-entry project-background" aria-labelledby="about-title">
+        <h2 id="about-title" data-i18n>About the project</h2>
+        <p data-i18n>Career Intelligence Lab grew out of a doctoral job search. The creator documented recurring problems with finding openings, checking evidence and deciding where to spend preparation time. Those observations informed the product requirements, the local-first privacy design and the staged research and release plan.</p>
+        <p data-i18n>The creator defined the requirements and release criteria. Codex assisted with implementation, automated tests and browser checks. The published case uses fictional people and vacancies. The application runs without a model API or candidate-data upload.</p>
+        <p><span data-i18n>Project creator</span> · <a href="https://github.com/GuanyuZooou">GuanyuZooou</a></p>
+      </section>
     </article>
   </main>
   <footer class="footer shell"><a href="./" data-i18n>Back to home</a><div><a href="guide.html" data-i18n>Technical guide</a></div></footer>

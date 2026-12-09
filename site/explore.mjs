@@ -12,6 +12,7 @@ const steps = [
   ["Invest", "Test a skill investment", "Try a project that could fill an evidence gap across several roles. Keep domain knowledge and employer entry rules visible."],
   ["Act", "Turn the research into a plan", "See a suggested next step and prepare an application or a learning plan grounded in the same evidence."],
 ];
+const stepIds = ["capabilities", "discover", "evidence", "compare", "invest", "act"];
 const byId = id => document.getElementById(id);
 const view = byId("case-view");
 const title = byId("case-title");
@@ -19,8 +20,10 @@ const heading = byId("case-intro");
 let data = discoveryCase(language);
 const selected = new Set(data.workspace.evidence.map(item => item.id));
 const inputs = new Map(data.roles.map(role => [role.id, Object.fromEntries(Object.keys(scenarioFields).map(key => [key, role.scenario[key]]))]));
-let step = 0;
-let focusedRole = "ci-strats";
+const params = new URLSearchParams(location.search);
+let step = Math.max(0, stepIds.indexOf(params.get("step")));
+const linkedRole = params.get("role");
+let focusedRole = data.roles.some(role => role.id === linkedRole) ? linkedRole : "ci-strats";
 let compared = ["ci-strats", "ci-thermal"];
 let years = 3;
 let priority = "money";
@@ -122,6 +125,8 @@ function showDiscovery() {
     degree: records.filter(record => record.foundByDegree).length,
     capability: records.filter(record => record.foundByCapability).length,
   };
+  const method = node("a", "", t("How we plan to test this"));
+  method.href = "journal.html#method";
   return node("div", "case-stack",
     node("p", "case-note", t("{degree} by discipline · {capability} by selected capabilities", counts)),
     table([t("Opportunity"), t("Discipline search"), t("Capability search"), t("Employer gate")],
@@ -131,7 +136,7 @@ function showDiscovery() {
         foundByCapability ? t("{count} reviewed links", { count: supported.length }) : t("No selected evidence"),
         gateTag(role.gate.state),
       ])),
-    node("p", "muted", t("A surfaced role is a lead to investigate. The employer gate and evidence gaps still apply.")));
+    node("p", "muted", t("A surfaced role is a lead to investigate. The employer gate and evidence gaps still apply.")), method);
 }
 
 function rolePicker() {

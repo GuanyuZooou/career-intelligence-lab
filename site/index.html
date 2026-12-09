@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="An open-source, local-first career intelligence workspace for researchers and engineers.">
+  <meta name="description" content="Explore cross-industry careers from verified project evidence, compare trade-offs and plan a next step.">
   <meta name="color-scheme" content="dark">
   <title>Career Intelligence Lab · Evidence-led career decisions</title>
   <link rel="icon" href="favicon.png">
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="demo.mjs"></script>
+  <script type="module" src="home-discovery.mjs"></script>
 </head>
 <body>
   <a class="skip-link" href="#main" data-i18n>Skip to content</a>
@@ -35,23 +36,21 @@
           <p class="lead" data-i18n>Turn documented work into cross-industry options. See why a role surfaced, what might block entry and which next step is worth your time.</p>
           <div class="actions">
             <a class="button primary" href="explore.html" data-i18n>Try the guided case</a>
-            <a class="button outline" id="try-operations" href="#workspace-preview" data-i18n>Try the workspace preview</a>
+            <a class="button outline" href="journal.html#method" data-i18n>Read the research method</a>
           </div>
         </div>
-        <section class="workspace-preview" id="workspace-preview" aria-labelledby="workspace-preview-title">
+        <section class="workspace-preview home-discovery" id="discovery-preview" aria-labelledby="discovery-preview-title">
           <header class="preview-header">
-            <h2 id="workspace-preview-title" data-i18n>Workspace preview</h2><span class="tag neutral" data-i18n>Synthetic case</span>
+            <h2 id="discovery-preview-title" data-i18n>Same vacancies, two ways to search</h2><span class="tag neutral" data-i18n>Synthetic case</span>
           </header>
-          <div class="preview-steps" role="group" aria-label="Preview steps" data-i18n-aria>
-            <button type="button" data-scene="signal" aria-pressed="true" data-i18n>Track a lead</button>
-            <button type="button" data-scene="plan" aria-pressed="false" data-i18n>Plan the work</button>
-            <button type="button" data-scene="submit" aria-pressed="false" data-i18n>Check a draft</button>
+          <div class="discovery-preview-body">
+            <p class="muted" data-i18n>Compare the advert’s named discipline with what its requirements ask you to do.</p>
+            <div id="discovery-preview-results"></div>
           </div>
-          <div id="preview-scene" class="preview-scene" aria-live="polite">
-            <h3 data-i18n>One opportunity, from lead to preparation.</h3>
-            <p class="muted" data-i18n>Follow dated sources as a funded project becomes an advertised role.</p>
-          </div>
-          <footer class="preview-footer"><a href="guide.html#quickstart" data-i18n>Run the full workspace locally</a></footer>
+          <footer class="preview-footer discovery-preview-footer">
+            <p data-i18n>In this case, automation evidence surfaces a finance role. The employer still requires prior desk experience.</p>
+            <a href="explore.html?step=evidence&amp;role=ci-strats#case-content" data-i18n>See the evidence and next action</a>
+          </footer>
         </section>
       </div>
     </section>
@@ -102,6 +101,29 @@
       </div>
     </section>
 
+    <section class="section shell split workspace-section" id="workspace">
+      <div>
+        <h2 data-i18n>Turn research into an application plan.</h2>
+        <p class="section-intro" data-i18n>Use the local workspace to track dated sources, competing actions and submission checks for your opportunities.</p>
+        <a class="button outline" id="try-operations" href="#workspace-preview" data-i18n>Try the workspace preview</a>
+      </div>
+      <section class="workspace-preview" id="workspace-preview" aria-labelledby="workspace-preview-title">
+        <header class="preview-header">
+          <h3 id="workspace-preview-title" data-i18n>Workspace preview</h3><span class="tag neutral" data-i18n>Synthetic case</span>
+        </header>
+        <div class="preview-steps" role="group" aria-label="Preview steps" data-i18n-aria>
+          <button type="button" data-scene="signal" aria-pressed="true" data-i18n>Track a lead</button>
+          <button type="button" data-scene="plan" aria-pressed="false" data-i18n>Plan the work</button>
+          <button type="button" data-scene="submit" aria-pressed="false" data-i18n>Check a draft</button>
+        </div>
+        <div id="preview-scene" class="preview-scene" aria-live="polite">
+          <h3 data-i18n>One opportunity, from lead to preparation.</h3>
+          <p class="muted" data-i18n>Follow dated sources as a funded project becomes an advertised role.</p>
+        </div>
+        <footer class="preview-footer"><a href="guide.html#quickstart" data-i18n>Run the full workspace locally</a></footer>
+      </section>
+    </section>
+
     <section class="section skills-section" id="skills">
       <div class="shell split">
         <div><p class="eyebrow" data-i18n>Install and use</p><h2 data-i18n>Bring your own agent.</h2>
@@ -117,7 +139,7 @@
   </main>
   <footer class="footer shell">
     <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Career Intelligence Lab</a>
-    <div><a href="guide.html" data-i18n>Technical guide</a><a href="guide.html#github" data-repo-link>GitHub</a></div>
+    <div><a href="journal.html#about" data-i18n>About the project</a><a href="guide.html" data-i18n>Technical guide</a><a href="guide.html#github" data-repo-link>GitHub</a></div>
   </footer>
 </body>
 </html>

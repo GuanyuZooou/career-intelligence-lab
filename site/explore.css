@@ -54,8 +54,12 @@
 .investment-toggle { display: flex; gap: .6rem; cursor: pointer; }
 .case-controls { display: flex; flex-wrap: wrap; gap: .65rem; justify-content: flex-end; padding-block: 1.25rem; }
 .journal-article { max-width: 48rem; margin-inline: auto; }
+.journal-actions { margin-top: 1.2rem; }
+.journal-index { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; margin-top: 1.6rem; padding-block: .7rem; border-block: 1px solid var(--line); }
 .journal-entry h2 { font-size: 1.45rem; margin: 1.35rem 0 .35rem; letter-spacing: -.025em; }
 .journal-entry p { color: var(--muted); }
+.journal-entry p + p { margin-top: .58rem; }
+.project-background { margin-top: 1.6rem; padding-top: .15rem; border-top: 1px solid var(--line); }
 @media (max-width: 790px) {
   .case-layout { grid-template-columns: minmax(0, 1fr); }
   .case-nav { position: static; }
