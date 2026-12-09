@@ -16,7 +16,7 @@ npm start
 
 Open the public demo and local workspace URLs printed in the terminal. A new temporary file holds the synthetic candidate for each run. In the header, choose **English** or **简体中文**. The browser remembers this preference across pages on the same origin.
 
-The public homepage preview walks through a lead, two competing actions and an application rule check. In the local **Pipeline**, reschedule one of the sample actions. Open **Thermal Systems Engineer** to inspect its opportunity history and JD mapping, or save an application draft in **Materials**. For the Chinese-source case, run:
+On the public homepage, open **Try the guided case**. Select documented capabilities, compare discovery results across four fictional roles, inspect evidence and entry requirements, then turn the comparison into actions. The original workspace preview still walks through a lead, competing actions and an application rule check. In the local **Pipeline**, reschedule one of the sample actions or open a role to inspect its evidence and materials. For the Chinese-source workspace, run:
 
 ```sh
 npm start -- --source-language zh-CN
@@ -65,5 +65,6 @@ Example: “Use `$career-evidence` with the authorized synthetic JSON. Review th
 - [Phase 1 acceptance cases](docs/evaluation/evidence-regression-cases.md) and [workflow measurement protocol](docs/evaluation/application-workflow-cases.md)
 - [Phase 2 review and design](docs/research/phase-2.md)
 - [Phase 3 workflows and acceptance](docs/research/phase-3.md)
+- [Cross-industry discovery audit and design](docs/research/cross-industry-discovery.md) and [prospective evaluation protocol](docs/evaluation/cross-industry-protocol.md)
 
 Run `npm test` for the synthetic acceptance cases and `npm run build` for the static Pages artifact. Code and project documentation use the [MIT license](LICENSE).
